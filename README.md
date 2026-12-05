@@ -176,8 +176,8 @@ This is a v0.2 pre-release. Current capabilities:
 - JSON Lines audit log with sealed v1 schema
 - CLI and Python library
 - Optional self-hosted HTTP service (FastAPI)
-- Starter benchmark corpus (6 hand-curated R4 resources) plus the full
-  100-resource Synthea corpus, both committed
+- Starter benchmark corpus (6 hand-curated R4 resources) plus two
+  100-resource Synthea corpora, all committed
 - Benchmark mutation harness with 12 mutation classes
 - Leaderboard renderer with cumulative runs and per-mutation breakdown
 - Published benchmark runs on the full corpus, deterministic-only and with

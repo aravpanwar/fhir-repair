@@ -60,6 +60,7 @@ benchmark/corpus/synthea_raw/
 benchmark/results.json
 benchmark/corpus/synthea_mutated/*
 !benchmark/corpus/synthea_mutated/.gitkeep
+benchmark/corpus/synthea_b_mutated/
 
 # Build artifacts
 *.log

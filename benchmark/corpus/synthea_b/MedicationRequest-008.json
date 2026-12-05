@@ -1,0 +1,39 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "7f51c15a-18f9-ee09-8da3-6eaa08f39c8b",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "1535362",
+        "display": "sodium fluoride 0.0272 MG/MG Oral Gel"
+      }
+    ],
+    "text": "sodium fluoride 0.0272 MG/MG Oral Gel"
+  },
+  "subject": {
+    "reference": "Patient/99249ff1-59a9-dc6e-c152-4ca393cd57c5"
+  },
+  "encounter": {
+    "reference": "Encounter/f591e4b1-036a-73d3-43f3-8eb44e02b2dc"
+  },
+  "authoredOn": "2020-02-12T11:03:55+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999998690",
+    "display": "Dr. Almeda560 Okuneva707"
+  },
+  "reasonCode": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "103697008",
+          "display": "Patient referral for dental care (procedure)"
+        }
+      ],
+      "text": "Patient referral for dental care (procedure)"
+    }
+  ]
+}

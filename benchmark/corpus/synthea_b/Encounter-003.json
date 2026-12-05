@@ -1,0 +1,68 @@
+{
+  "resourceType": "Encounter",
+  "id": "515358f2-6d7a-3e09-9bb4-9cec51fe31b9",
+  "status": "finished",
+  "class": {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+    "code": "AMB"
+  },
+  "type": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "185347001",
+          "display": "Encounter for problem (procedure)"
+        }
+      ],
+      "text": "Encounter for problem (procedure)"
+    }
+  ],
+  "subject": {
+    "reference": "Patient/6872def5-772f-427c-3053-de6e1c71ce0a",
+    "display": "Mr. Alfred550 Andres25 West559"
+  },
+  "participant": [
+    {
+      "type": [
+        {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+              "code": "PPRF",
+              "display": "primary performer"
+            }
+          ],
+          "text": "primary performer"
+        }
+      ],
+      "period": {
+        "start": "2020-12-16T04:55:55+00:00",
+        "end": "2020-12-16T08:33:55+00:00"
+      },
+      "individual": {
+        "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999989897",
+        "display": "Dr. Luther918 Jakubowski832"
+      }
+    }
+  ],
+  "period": {
+    "start": "2020-12-16T04:55:55+00:00",
+    "end": "2020-12-16T08:33:55+00:00"
+  },
+  "reasonCode": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "46177005",
+          "display": "End-stage renal disease (disorder)"
+        }
+      ]
+    }
+  ],
+  "serviceProvider": {
+    "reference": "Organization?identifier=https://github.com/synthetichealth/synthea|217cb6f6-e822-3831-9d9d-ffa104971042",
+    "display": "ENCOMPASS HEALTH REHABILITATION HOSP OF NEW ENGLAN"
+  }
+}

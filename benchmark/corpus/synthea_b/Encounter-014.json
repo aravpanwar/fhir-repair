@@ -1,0 +1,57 @@
+{
+  "resourceType": "Encounter",
+  "id": "6a6d699d-4baa-3176-1b38-3a7ecea18f05",
+  "status": "finished",
+  "class": {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+    "code": "AMB"
+  },
+  "type": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "162673000",
+          "display": "General examination of patient (procedure)"
+        }
+      ],
+      "text": "General examination of patient (procedure)"
+    }
+  ],
+  "subject": {
+    "reference": "Patient/cf0317fa-538c-da95-fa7c-eb5466ede656",
+    "display": "Mr. Bo157 Reginald96 Armstrong51"
+  },
+  "participant": [
+    {
+      "type": [
+        {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+              "code": "PPRF",
+              "display": "primary performer"
+            }
+          ],
+          "text": "primary performer"
+        }
+      ],
+      "period": {
+        "start": "2023-10-05T12:49:48+00:00",
+        "end": "2023-10-05T13:20:16+00:00"
+      },
+      "individual": {
+        "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999961094",
+        "display": "Dr. Shanita956 Wolff180"
+      }
+    }
+  ],
+  "period": {
+    "start": "2023-10-05T12:49:48+00:00",
+    "end": "2023-10-05T13:20:16+00:00"
+  },
+  "serviceProvider": {
+    "reference": "Organization?identifier=https://github.com/synthetichealth/synthea|a4b91172-69e7-3895-bd89-b9a0868de5c2",
+    "display": "DARTMOUTH PRIMARY MEDICINE, LLC"
+  }
+}

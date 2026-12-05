@@ -1,0 +1,33 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "eb25fad7-888a-5566-e8fa-a3a327ab747c",
+  "status": "active",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "849574",
+        "display": "Naproxen sodium 220 MG Oral Tablet"
+      }
+    ],
+    "text": "Naproxen sodium 220 MG Oral Tablet"
+  },
+  "subject": {
+    "reference": "Patient/2a76c0e3-1e73-2109-3d5e-8a8871fe35d7"
+  },
+  "encounter": {
+    "reference": "Encounter/f9246e5e-116e-0436-2bf8-b9e628c8113f"
+  },
+  "authoredOn": "2015-02-27T03:15:40+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999999698",
+    "display": "Dr. Lloyd546 Wuckert783"
+  },
+  "reasonReference": [
+    {
+      "reference": "Condition/09f22922-56c8-28c7-6288-4d626a47a3f5",
+      "display": "Osteoarthritis of hip"
+    }
+  ]
+}

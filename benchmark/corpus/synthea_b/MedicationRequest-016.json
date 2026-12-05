@@ -1,0 +1,39 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "751e5604-81b0-1ee0-00d5-5d2e8c338cca",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "1535362",
+        "display": "sodium fluoride 0.0272 MG/MG Oral Gel"
+      }
+    ],
+    "text": "sodium fluoride 0.0272 MG/MG Oral Gel"
+  },
+  "subject": {
+    "reference": "Patient/0d03cc3c-5fc3-79bf-1e7c-982cff303066"
+  },
+  "encounter": {
+    "reference": "Encounter/88c1f7c0-a6c3-ed34-a745-9293517615b1"
+  },
+  "authoredOn": "2026-04-13T18:37:54+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999992198",
+    "display": "Dr. Randy380 Bergstrom287"
+  },
+  "reasonCode": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "103697008",
+          "display": "Patient referral for dental care (procedure)"
+        }
+      ],
+      "text": "Patient referral for dental care (procedure)"
+    }
+  ]
+}

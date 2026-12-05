@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "38195def-134c-0728-50b3-43b23f90d23a",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "vital-signs",
+          "display": "Vital signs"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "8302-2",
+        "display": "Body Height"
+      }
+    ],
+    "text": "Body Height"
+  },
+  "subject": {
+    "reference": "Patient/248fde2c-aed1-e62b-491f-3b626281ef91"
+  },
+  "encounter": {
+    "reference": "Encounter/713ce10e-a3a5-5fd3-9d35-dab52c7da698"
+  },
+  "effectiveDateTime": "2022-09-18T14:17:13+00:00",
+  "issued": "2022-09-18T14:17:13.871+00:00",
+  "valueQuantity": {
+    "value": 179.2,
+    "unit": "cm",
+    "system": "http://unitsofmeasure.org",
+    "code": "cm"
+  }
+}

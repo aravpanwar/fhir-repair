@@ -1,0 +1,68 @@
+{
+  "resourceType": "Encounter",
+  "id": "2aaa1be1-bded-3a7b-d887-827e7e447c86",
+  "status": "finished",
+  "class": {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+    "code": "AMB"
+  },
+  "type": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "185345009",
+          "display": "Encounter for symptom"
+        }
+      ],
+      "text": "Encounter for symptom"
+    }
+  ],
+  "subject": {
+    "reference": "Patient/ed95baea-6b99-fbd8-5dde-6b6402221cfb",
+    "display": "Mrs. Clelia416 Vesta905 Koepp521"
+  },
+  "participant": [
+    {
+      "type": [
+        {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+              "code": "PPRF",
+              "display": "primary performer"
+            }
+          ],
+          "text": "primary performer"
+        }
+      ],
+      "period": {
+        "start": "2021-08-24T20:25:59+00:00",
+        "end": "2021-08-24T20:40:59+00:00"
+      },
+      "individual": {
+        "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999987198",
+        "display": "Dr. Leopoldo762 Keebler762"
+      }
+    }
+  ],
+  "period": {
+    "start": "2021-08-24T20:25:59+00:00",
+    "end": "2021-08-24T20:40:59+00:00"
+  },
+  "reasonCode": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "444814009",
+          "display": "Viral sinusitis (disorder)"
+        }
+      ]
+    }
+  ],
+  "serviceProvider": {
+    "reference": "Organization?identifier=https://github.com/synthetichealth/synthea|a5577e5c-b886-37a0-8eee-8ff6feb7ea6b",
+    "display": "MOUNT AUBURN HOSPITAL"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "4288fd50-0554-c0a8-ff9a-02896b422851",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "205923",
+        "display": "1 ML Epoetin Alfa 4000 UNT/ML Injection [Epogen]"
+      }
+    ],
+    "text": "1 ML Epoetin Alfa 4000 UNT/ML Injection [Epogen]"
+  },
+  "subject": {
+    "reference": "Patient/6872def5-772f-427c-3053-de6e1c71ce0a"
+  },
+  "encounter": {
+    "reference": "Encounter/ed5a5fec-61ac-ca29-1451-2689996fe826"
+  },
+  "authoredOn": "2020-02-25T09:50:55+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999989897",
+    "display": "Dr. Luther918 Jakubowski832"
+  },
+  "reasonReference": [
+    {
+      "reference": "Condition/c9163834-0dc1-9265-ae77-eefa4e4bb608",
+      "display": "Anemia (disorder)"
+    }
+  ]
+}

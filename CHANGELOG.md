@@ -12,12 +12,26 @@
   reported, fields changed that the mutation had left correct, and whether a
   value was written where a field was deleted. `--sample` runs a
   class-stratified pilot. `--workers N` runs cases concurrently.
+- Corpus B under `benchmark/corpus/synthea_b/`: 100 Synthea resources from
+  21 patients, at most one of each type per patient, regenerable byte for
+  byte. New benchmark runs use it. Corpus A stays for the 0.2.0 results.
 - Benchmark arm configs under `benchmark/configs/` (deterministic, hybrid,
   LLM only, and the published 0.2.0 table) and `benchmark.report`, which
   turns run files into tables, with cost from `benchmark/prices.json`.
 
 ### Fixed
 
+- The Synthea extractor filled each quota from the first bundle, so 80 of
+  Corpus A's 100 resources, and 258 of its 410 cases, were one patient's
+  records. Each bundle now gives at most one resource of each type
+  (`--per-bundle`), picked by a seeded hash of the bundle, type and resource
+  id, so no pick depends on another. The extractor also refuses an output
+  directory that already holds resources (a rerun left stale files for the
+  mutator), exits 1 when a quota cannot be met, and writes LF on every
+  platform.
+- The Synthea generation command left the reference date, timezone and
+  clinician seed unpinned, so it could not reproduce a corpus. It pins all
+  three now. Corpus A was made without them and cannot be regenerated.
 - LLM refusals that followed a successful call dropped the call's tokens
   from the audit log, understating cost.
 - DeepSeek cache hits were recorded as zero.

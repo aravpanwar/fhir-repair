@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "4cbe0c71-2da0-0b16-c5f4-b931f8bd70fb",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "survey",
+          "display": "Survey"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "75626-2",
+        "display": "Total score [AUDIT-C]"
+      }
+    ],
+    "text": "Total score [AUDIT-C]"
+  },
+  "subject": {
+    "reference": "Patient/e1023705-8bfa-838d-05e3-2616cc2ad182"
+  },
+  "encounter": {
+    "reference": "Encounter/1ee4a49a-cee8-d44f-5b83-3cb412bbf907"
+  },
+  "effectiveDateTime": "2018-08-22T05:48:03+00:00",
+  "issued": "2018-08-22T05:48:03.476+00:00",
+  "valueQuantity": {
+    "value": 1,
+    "unit": "{score}",
+    "system": "http://unitsofmeasure.org",
+    "code": "{score}"
+  }
+}

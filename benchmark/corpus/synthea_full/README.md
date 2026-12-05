@@ -1,9 +1,16 @@
 # Corpus A: full Synthea corpus
 
 100 resources extracted from a Synthea v3.3.0 run: 20 each of `Patient`,
-`Observation`, `Condition`, `MedicationRequest`, and `Encounter`. This is the
-corpus the benchmark and leaderboard use. The 6 hand-curated resources in
-[../synthea_valid/](../synthea_valid/) remain the no-Java smoke fixture.
+`Observation`, `Condition`, `MedicationRequest`, and `Encounter`. The 0.2.0
+results in [RESULTS.md](../../../RESULTS.md) were measured on this corpus,
+and it stays committed so they can be checked. New runs use
+[Corpus B](../synthea_b/).
+
+The 20 Patient resources come from 20 patients, but the other 80 all come
+from the first one: the extractor of the time filled each quota from the
+first bundle. 258 of the 410 benchmark cases are that one person's records.
+The 6 hand-curated resources in [../synthea_valid/](../synthea_valid/)
+remain the no-Java smoke fixture.
 
 ## Provenance
 
@@ -16,10 +23,12 @@ corpus the benchmark and leaderboard use. The 6 hand-curated resources in
 | Years of history | 10 |
 | Validated against | HAPI FHIR 7.4.0, 100/100 with zero errors |
 
-Regenerate with the commands in
-[../SYNTHEA-GENERATION.md](../SYNTHEA-GENERATION.md). Generation needs Java 11
-or newer. `synthea_full-extraction.json` records the source bundle and
-original id for every file.
+This corpus cannot be regenerated. It was generated on 2026-08-25 without a
+fixed reference date, timezone or clinician seed, and Synthea's output
+depends on all three; see
+[../SYNTHEA-GENERATION.md](../SYNTHEA-GENERATION.md#determinism).
+`synthea_full-extraction.json` records the source bundle and original id for
+every file.
 
 ## Why these transformations
 
@@ -50,5 +59,6 @@ python -m benchmark.run \
   --label "deterministic only"
 ```
 
-Mutating this corpus yields 326 pairs across all 8 mutation classes. See
+Mutating this corpus yields 410 cases across the 12 mutation classes (326
+across the original 8). See
 [RESULTS.md](../../../RESULTS.md) for the published baseline.

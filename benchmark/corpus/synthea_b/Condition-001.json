@@ -1,0 +1,38 @@
+{
+  "resourceType": "Condition",
+  "id": "83465645-b65a-a439-69c4-67f1008cf1dd",
+  "clinicalStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+        "code": "active"
+      }
+    ]
+  },
+  "verificationStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+        "code": "confirmed"
+      }
+    ]
+  },
+  "code": {
+    "coding": [
+      {
+        "system": "http://snomed.info/sct",
+        "code": "741062008",
+        "display": "Not in labor force (finding)"
+      }
+    ],
+    "text": "Not in labor force (finding)"
+  },
+  "subject": {
+    "reference": "Patient/2a76c0e3-1e73-2109-3d5e-8a8871fe35d7"
+  },
+  "encounter": {
+    "reference": "Encounter/e24657df-1ac6-fc81-8079-50f1453c350b"
+  },
+  "onsetDateTime": "2025-02-12T04:09:52+00:00",
+  "recordedDate": "2025-02-12T04:09:52+00:00"
+}

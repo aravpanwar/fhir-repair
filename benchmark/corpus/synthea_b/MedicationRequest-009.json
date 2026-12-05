@@ -1,0 +1,62 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "8aadd674-9b3f-4adf-b77e-8eea944dba59",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "308136",
+        "display": "amLODIPine 2.5 MG Oral Tablet"
+      }
+    ],
+    "text": "amLODIPine 2.5 MG Oral Tablet"
+  },
+  "subject": {
+    "reference": "Patient/2add8cb0-9ec4-15de-4e5b-e812509a5068"
+  },
+  "encounter": {
+    "reference": "Encounter/6ef23c91-9ff5-6cb7-7aae-8476b78ad20e"
+  },
+  "authoredOn": "2024-09-21T18:04:02+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999940395",
+    "display": "Dr. Bradly656 Lang846"
+  },
+  "reasonReference": [
+    {
+      "reference": "Condition/8cec0e74-c89b-33f7-61e1-77e7ea90dbdc",
+      "display": "Essential hypertension (disorder)"
+    }
+  ],
+  "dosageInstruction": [
+    {
+      "sequence": 1,
+      "timing": {
+        "repeat": {
+          "frequency": 1,
+          "period": 1.0,
+          "periodUnit": "d"
+        }
+      },
+      "asNeededBoolean": false,
+      "doseAndRate": [
+        {
+          "type": {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/dose-rate-type",
+                "code": "ordered",
+                "display": "Ordered"
+              }
+            ]
+          },
+          "doseQuantity": {
+            "value": 1.0
+          }
+        }
+      ]
+    }
+  ]
+}

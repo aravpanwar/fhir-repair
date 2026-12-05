@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "05f4f962-09b2-6458-a812-fd04c2af7d9e",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "laboratory",
+          "display": "Laboratory"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "49765-1",
+        "display": "Calcium [Mass/volume] in Blood"
+      }
+    ],
+    "text": "Calcium [Mass/volume] in Blood"
+  },
+  "subject": {
+    "reference": "Patient/d8415b9b-9a15-bb8b-4849-ebcfff44ea6f"
+  },
+  "encounter": {
+    "reference": "Encounter/42c8875a-a968-5e7c-9ab4-a8b4266a1c27"
+  },
+  "effectiveDateTime": "2019-06-15T08:00:24+00:00",
+  "issued": "2019-06-15T08:00:24.992+00:00",
+  "valueQuantity": {
+    "value": 9.87,
+    "unit": "mg/dL",
+    "system": "http://unitsofmeasure.org",
+    "code": "mg/dL"
+  }
+}

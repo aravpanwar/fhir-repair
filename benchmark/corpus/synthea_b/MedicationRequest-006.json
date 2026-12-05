@@ -1,0 +1,62 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "7464d20f-cbd0-df86-1a3d-fb09a562d196",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "310798",
+        "display": "Hydrochlorothiazide 25 MG Oral Tablet"
+      }
+    ],
+    "text": "Hydrochlorothiazide 25 MG Oral Tablet"
+  },
+  "subject": {
+    "reference": "Patient/e1023705-8bfa-838d-05e3-2616cc2ad182"
+  },
+  "encounter": {
+    "reference": "Encounter/e5fa7251-2164-4f89-4974-b7d635333430"
+  },
+  "authoredOn": "2019-08-28T03:14:34+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999957092",
+    "display": "Dr. Mitsue965 White193"
+  },
+  "reasonReference": [
+    {
+      "reference": "Condition/8f85417c-99f1-b631-4967-94647e2b919e",
+      "display": "Essential hypertension (disorder)"
+    }
+  ],
+  "dosageInstruction": [
+    {
+      "sequence": 1,
+      "timing": {
+        "repeat": {
+          "frequency": 1,
+          "period": 1.0,
+          "periodUnit": "d"
+        }
+      },
+      "asNeededBoolean": false,
+      "doseAndRate": [
+        {
+          "type": {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/dose-rate-type",
+                "code": "ordered",
+                "display": "Ordered"
+              }
+            ]
+          },
+          "doseQuantity": {
+            "value": 1.0
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "8e1b28f2-85ba-5d1e-ae9b-0fd4c0df59c7",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "209387",
+        "display": "Acetaminophen 325 MG Oral Tablet [Tylenol]"
+      }
+    ],
+    "text": "Acetaminophen 325 MG Oral Tablet [Tylenol]"
+  },
+  "subject": {
+    "reference": "Patient/6c434506-fb4b-3e3f-c19d-553dec3b6c17"
+  },
+  "encounter": {
+    "reference": "Encounter/4c3feb90-ccb6-8a24-e911-7fa6c9a4ce29"
+  },
+  "authoredOn": "2024-11-03T22:34:07+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999996793",
+    "display": "Dr. Joanna347 Abbott774"
+  },
+  "dosageInstruction": [
+    {
+      "sequence": 1,
+      "text": "Every four to six hours (qualifier value)",
+      "additionalInstruction": [
+        {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "225757006",
+              "display": "Every four to six hours (qualifier value)"
+            }
+          ],
+          "text": "Every four to six hours (qualifier value)"
+        }
+      ],
+      "timing": {
+        "repeat": {
+          "frequency": 4,
+          "period": 1.0,
+          "periodUnit": "d"
+        }
+      },
+      "asNeededBoolean": false,
+      "doseAndRate": [
+        {
+          "type": {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/dose-rate-type",
+                "code": "ordered",
+                "display": "Ordered"
+              }
+            ]
+          },
+          "doseQuantity": {
+            "value": 1.0
+          }
+        }
+      ]
+    }
+  ]
+}

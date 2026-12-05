@@ -1,0 +1,39 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "4ff2f654-22eb-b8f2-cee3-8ce8e6ea64f9",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "1535362",
+        "display": "sodium fluoride 0.0272 MG/MG Oral Gel"
+      }
+    ],
+    "text": "sodium fluoride 0.0272 MG/MG Oral Gel"
+  },
+  "subject": {
+    "reference": "Patient/aff5855f-d411-2f08-57b6-025559937742"
+  },
+  "encounter": {
+    "reference": "Encounter/712b2902-9305-128c-54f2-9b3bb9613a1c"
+  },
+  "authoredOn": "2022-01-17T02:02:58+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999992792",
+    "display": "Dr. Omer483 Koepp521"
+  },
+  "reasonCode": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "103697008",
+          "display": "Patient referral for dental care (procedure)"
+        }
+      ],
+      "text": "Patient referral for dental care (procedure)"
+    }
+  ]
+}

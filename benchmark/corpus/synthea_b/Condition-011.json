@@ -1,0 +1,39 @@
+{
+  "resourceType": "Condition",
+  "id": "71846986-28e6-d86b-89be-85a6b4c4228e",
+  "clinicalStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+        "code": "resolved"
+      }
+    ]
+  },
+  "verificationStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+        "code": "confirmed"
+      }
+    ]
+  },
+  "code": {
+    "coding": [
+      {
+        "system": "http://snomed.info/sct",
+        "code": "423315002",
+        "display": "Limited social contact (finding)"
+      }
+    ],
+    "text": "Limited social contact (finding)"
+  },
+  "subject": {
+    "reference": "Patient/d8415b9b-9a15-bb8b-4849-ebcfff44ea6f"
+  },
+  "encounter": {
+    "reference": "Encounter/df2cf573-f8ac-32f7-e723-f89d8ed73eff"
+  },
+  "onsetDateTime": "2024-11-02T08:49:34+00:00",
+  "abatementDateTime": "2026-11-14T08:53:10+00:00",
+  "recordedDate": "2024-11-02T08:49:34+00:00"
+}

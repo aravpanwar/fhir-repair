@@ -1,0 +1,57 @@
+{
+  "resourceType": "Encounter",
+  "id": "5d6ea8f2-f44d-bf7d-336f-c1357ed01e35",
+  "status": "finished",
+  "class": {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+    "code": "AMB"
+  },
+  "type": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "185349003",
+          "display": "Encounter for check up (procedure)"
+        }
+      ],
+      "text": "Encounter for check up (procedure)"
+    }
+  ],
+  "subject": {
+    "reference": "Patient/6c434506-fb4b-3e3f-c19d-553dec3b6c17",
+    "display": "Ms. Claudia969 Pacheco179"
+  },
+  "participant": [
+    {
+      "type": [
+        {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+              "code": "PPRF",
+              "display": "primary performer"
+            }
+          ],
+          "text": "primary performer"
+        }
+      ],
+      "period": {
+        "start": "2021-08-15T22:34:07+00:00",
+        "end": "2021-08-15T23:13:07+00:00"
+      },
+      "individual": {
+        "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999996793",
+        "display": "Dr. Joanna347 Abbott774"
+      }
+    }
+  ],
+  "period": {
+    "start": "2021-08-15T22:34:07+00:00",
+    "end": "2021-08-15T23:13:07+00:00"
+  },
+  "serviceProvider": {
+    "reference": "Organization?identifier=https://github.com/synthetichealth/synthea|440fa4b8-c731-3cf5-81d9-aa3f30a37b95",
+    "display": "LAHEY HOSPITAL & MEDICAL CENTER, BURLINGTON"
+  }
+}

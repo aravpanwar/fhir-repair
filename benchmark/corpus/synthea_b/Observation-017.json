@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "be6bcb3a-412d-454e-98cd-b10c5ac63987",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "laboratory",
+          "display": "Laboratory"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "32623-1",
+        "display": "Platelet mean volume [Entitic volume] in Blood by Automated count"
+      }
+    ],
+    "text": "Platelet mean volume [Entitic volume] in Blood by Automated count"
+  },
+  "subject": {
+    "reference": "Patient/0d03cc3c-5fc3-79bf-1e7c-982cff303066"
+  },
+  "encounter": {
+    "reference": "Encounter/c14810cb-8a8f-c3ef-279d-f935e93bb584"
+  },
+  "effectiveDateTime": "2019-09-09T16:46:47+00:00",
+  "issued": "2019-09-09T16:46:47.461+00:00",
+  "valueQuantity": {
+    "value": 11.186,
+    "unit": "fL",
+    "system": "http://unitsofmeasure.org",
+    "code": "fL"
+  }
+}
