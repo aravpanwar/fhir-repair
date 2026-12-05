@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 
-from benchmark.extract_synthea import extract_corpus
+import pytest
+
+from benchmark.extract_synthea import extract_corpus, shortfall
 
 
 def _bundle(*resources):
@@ -124,12 +126,92 @@ def test_quota_caps_each_resource_type(tmp_path):
     many = [_observation(f"o{i}") for i in range(10)]
     _write(bundles, "a.json", _bundle(_patient(), *many))
 
-    manifest = extract_corpus(bundles, out, quotas={"Observation": 3})
+    manifest = extract_corpus(bundles, out, quotas={"Observation": 3}, per_bundle=10)
 
     observations = [m for m in manifest if m["resource_type"] == "Observation"]
     assert len(observations) == 3
     # Patient was not in the quota map, so it is not extracted at all.
     assert not any(m["resource_type"] == "Patient" for m in manifest)
+
+
+def test_one_bundle_cannot_fill_a_quota(tmp_path):
+    """One patient's hundreds of entries once filled every quota but Patient."""
+    bundles = tmp_path / "bundles"
+    bundles.mkdir()
+    out = tmp_path / "out"
+    _write(bundles, "a.json", _bundle(*[_observation(f"a{i}") for i in range(10)]))
+    _write(bundles, "b.json", _bundle(*[_observation(f"b{i}") for i in range(10)]))
+
+    manifest = extract_corpus(bundles, out, quotas={"Observation": 3})
+
+    assert [m["source_bundle"] for m in manifest] == ["a.json", "b.json"]
+
+
+def test_pick_within_a_bundle_is_seeded(tmp_path):
+    bundles = tmp_path / "bundles"
+    bundles.mkdir()
+    _write(bundles, "a.json", _bundle(*[_observation(f"o{i}") for i in range(37)]))
+
+    def pick(seed, name):
+        return extract_corpus(bundles, tmp_path / name, seed=seed)[0]["original_id"]
+
+    assert pick(27373, "one") == pick(27373, "two")
+    assert len({pick(seed, f"s{seed}") for seed in range(5)}) > 1
+
+
+def test_pick_does_not_depend_on_other_types(tmp_path):
+    """A shared RNG once let a Condition quota change which Observation was picked."""
+    bundles = tmp_path / "bundles"
+    bundles.mkdir()
+    conditions = [{"resourceType": "Condition", "id": f"c{i}"} for i in range(4)]
+    observations = [_observation(f"o{i}") for i in range(7)]
+    _write(bundles, "a.json", _bundle(*conditions, *observations))
+
+    with_conditions = extract_corpus(
+        bundles, tmp_path / "one", quotas={"Condition": 1, "Observation": 1}
+    )
+    alone = extract_corpus(bundles, tmp_path / "two", quotas={"Observation": 1})
+
+    assert with_conditions[-1]["original_id"] == alone[0]["original_id"]
+
+
+def test_refuses_an_output_directory_that_holds_resources(tmp_path):
+    """A rerun with a smaller quota left the old files for the mutator to read."""
+    bundles = tmp_path / "bundles"
+    bundles.mkdir()
+    out = tmp_path / "out"
+    _write(bundles, "a.json", _bundle(_patient()))
+    extract_corpus(bundles, out)
+
+    with pytest.raises(FileExistsError):
+        extract_corpus(bundles, out)
+
+
+def test_per_bundle_must_be_positive(tmp_path):
+    with pytest.raises(ValueError):
+        extract_corpus(tmp_path, tmp_path / "out", per_bundle=0)
+
+
+def test_shortfall_names_unmet_quotas(tmp_path):
+    bundles = tmp_path / "bundles"
+    bundles.mkdir()
+    _write(bundles, "a.json", _bundle(_patient(), _observation()))
+    quotas = {"Patient": 1, "Observation": 3, "Condition": 2}
+
+    manifest = extract_corpus(bundles, tmp_path / "out", quotas=quotas)
+
+    assert shortfall(manifest, quotas) == {"Observation": 2, "Condition": 2}
+
+
+def test_writes_lf_line_endings(tmp_path):
+    bundles = tmp_path / "bundles"
+    bundles.mkdir()
+    out = tmp_path / "out"
+    _write(bundles, "a.json", _bundle(_patient()))
+
+    extract_corpus(bundles, out)
+
+    assert b"\r" not in (out / "Patient-001.json").read_bytes()
 
 
 def test_numbering_continues_across_bundles(tmp_path):
