@@ -8,11 +8,14 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from fhir_repair.core.config import LimitsConfig, LLMConfig, LoggingConfig, RepairConfig
 from fhir_repair.core.guard import HallucinationGuard
 from fhir_repair.core.models import RepairAction, ValidationError
 from fhir_repair.core.repairer import Repairer
 from fhir_repair.llm.base import Completion
+from fhir_repair.llm.calls import ProviderRejected
 from fhir_repair.strategies.registry import StrategyRegistry
 
 
@@ -153,6 +156,30 @@ def test_a_second_error_at_a_path_already_fixed_in_the_batch_is_not_dispatched(t
 
     assert provider.calls == 1
     assert result.unresolved == []
+
+
+def test_a_second_error_at_a_field_the_model_declined_is_not_dispatched(tmp_path):
+    """When the model declined the first, the second error at the field paid again."""
+    provider = _ScriptedProvider('{"value": null}')
+    errors = [
+        _error("Patient.gender", "unknown code"),
+        _error("Patient.gender", "not in value set"),
+    ]
+
+    _repairer(tmp_path, provider, errors, ["llm"]).repair(_gustav())
+
+    assert provider.calls == 1
+
+
+class _Rejection(Exception):
+    status_code = 402
+
+
+def test_a_spent_balance_ends_the_repair(tmp_path):
+    provider = _ScriptedProvider(_Rejection("Insufficient Balance"))
+
+    with pytest.raises(ProviderRejected, match="HTTP 402"):
+        _repairer(tmp_path, provider, [_error("Patient.gender")], ["llm"]).repair(_gustav())
 
 
 def test_an_error_on_the_whole_resource_is_refused_before_calling(tmp_path):

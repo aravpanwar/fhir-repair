@@ -34,7 +34,12 @@ from fhir_repair.core.models import (
     ValidationError,
 )
 from fhir_repair.llm.base import Completion, LLMProvider
-from fhir_repair.llm.calls import CallLimitReached, charge_request, record_attempt
+from fhir_repair.llm.calls import (
+    CallLimitReached,
+    ProviderRejected,
+    charge_request,
+    record_attempt,
+)
 from fhir_repair.strategies.base import refused
 
 logger = logging.getLogger(__name__)
@@ -174,6 +179,8 @@ class LLMStrategy:
             )
         except CallLimitReached as exc:
             return self._refuse(error, before, str(exc))
+        except ProviderRejected:
+            raise
         except Exception as exc:
             return self._refuse(error, before, f"LLM call failed: {exc}")
 
@@ -275,6 +282,9 @@ def call_with_retry(
                     "latency_ms": int((time.perf_counter() - start) * 1000),
                 }
             )
+            status = _status(exc)
+            if status in _FATAL_STATUSES:
+                raise ProviderRejected(status, str(exc)) from exc
             if attempt >= max_retries or not _is_transient(exc):
                 raise
             # Exponential backoff with jitter: base * 2^attempt, capped at
@@ -301,6 +311,7 @@ def call_with_retry(
                     "output_tokens": completion.output_tokens,
                     "cached_tokens": completion.cached_tokens,
                     "finish_reason": completion.finish_reason,
+                    "usage_reported": completion.usage_reported,
                     "latency_ms": completion.latency_ms,
                 }
             )
@@ -312,6 +323,10 @@ def call_with_retry(
 # request, a bad key, an unknown model) fails the same way every time.
 _TRANSIENT_STATUSES = frozenset({408, 409, 429})
 
+# Statuses that will fail every request: bad key, no balance, no access,
+# unknown model. They end the repair rather than becoming refusals.
+_FATAL_STATUSES = frozenset({401, 402, 403, 404})
+
 
 def _is_transient(exc: Exception) -> bool:
     """True if retrying the call that raised `exc` could succeed.
@@ -321,14 +336,20 @@ def _is_transient(exc: Exception) -> bool:
     is a connection failure or timeout unless it is one of the types that
     signal a configuration or programming problem.
     """
+    status = _status(exc)
+    if status is not None:
+        return status in _TRANSIENT_STATUSES or status >= 500
+    return not isinstance(exc, ImportError | ValueError | TypeError | AttributeError | KeyError)
+
+
+def _status(exc: Exception) -> int | None:
+    """The HTTP status an SDK error carries, if any."""
     status = getattr(exc, "status_code", None)
     if status is None:
         response = getattr(exc, "response", None)
         if isinstance(response, dict):
             status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-    if isinstance(status, int):
-        return status in _TRANSIENT_STATUSES or status >= 500
-    return not isinstance(exc, ImportError | ValueError | TypeError | AttributeError | KeyError)
+    return status if isinstance(status, int) else None
 
 
 def llm_provenance(completion: Completion, prompt_version: str, prompt: str) -> dict[str, Any]:

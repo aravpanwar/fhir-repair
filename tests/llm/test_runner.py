@@ -12,6 +12,7 @@ import pytest
 
 from fhir_repair.core.models import PromptSegment, ValidationError
 from fhir_repair.llm.base import Completion
+from fhir_repair.llm.calls import ProviderRejected
 from fhir_repair.strategies.llm.runner import LLMStrategy
 
 _PROMPT = (
@@ -222,12 +223,9 @@ class _BotocoreError(Exception):
     "failure, retried",
     [
         (_StatusError(400), False),  # bad request: the same every time
-        (_StatusError(401), False),  # bad key
-        (_StatusError(404), False),  # unknown model
         (_StatusError(408), True),
         (_StatusError(429), True),
         (_StatusError(503), True),
-        (_BotocoreError(403), False),
         (_BotocoreError(429), True),
         (TimeoutError("read timed out"), True),
         (TypeError("bad argument"), False),
@@ -244,3 +242,25 @@ def test_only_transient_errors_are_retried(monkeypatch, failure, retried):
 
     assert provider.calls == (2 if retried else 1)
     assert (action.risk != "refused") is retried
+
+
+@pytest.mark.parametrize(
+    "failure, status",
+    [
+        (_StatusError(401), 401),  # bad key
+        (_StatusError(402), 402),  # balance spent
+        (_StatusError(404), 404),  # unknown model
+        (_BotocoreError(403), 403),  # no access
+    ],
+)
+def test_a_provider_rejection_ends_the_repair_instead_of_refusing(monkeypatch, failure, status):
+    """A spent balance (402) was scored as the model declining, case after case."""
+    provider = _FlakyProvider(1, failure)
+
+    with pytest.raises(ProviderRejected) as raised:
+        _flaky_strategy(provider, [], monkeypatch).apply(
+            {"resourceType": "Patient", "gender": "M"}, _error()
+        )
+
+    assert provider.calls == 1
+    assert raised.value.status == status

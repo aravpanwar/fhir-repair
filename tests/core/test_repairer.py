@@ -326,6 +326,25 @@ def test_summary_counts_fixed_errors_not_a_difference(tmp_path):
     assert len(result.unresolved) == 2
 
 
+def test_separate_errors_on_the_whole_resource_are_each_dispatched(tmp_path):
+    """One decision per field must not merge two invariants reported on the resource."""
+
+    class _Counting(_RefusingStrategy):
+        calls = 0
+
+        def apply(self, resource: dict, error: ValidationError) -> RepairAction:
+            self.calls += 1
+            return super().apply(resource, error)
+
+    counting = _Counting()
+    errors = [_error("x", "Patient", "constraint one"), _error("x", "Patient", "constraint two")]
+    _repairer(tmp_path, _ConstantValidator(errors), {"x": "stub.refuse"}, counting).repair(
+        _gustav()
+    )
+
+    assert counting.calls == 2
+
+
 def test_unknown_strategy_id_fails_at_construction(tmp_path):
     with pytest.raises(ValueError, match=r"unknown strategy 'deterministic\.normalise_date'"):
         _repairer(

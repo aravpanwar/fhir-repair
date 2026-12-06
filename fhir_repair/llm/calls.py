@@ -28,6 +28,20 @@ class CallLimitReached(Exception):
         super().__init__("the LLM call limit for this resource is used up")
 
 
+class ProviderRejected(Exception):
+    """The provider refused a request in a way that no retry can fix.
+
+    A bad key (401), an empty balance (402), no access (403) or an unknown
+    model (404) fails every later request too. Strategies let this through
+    instead of refusing, because scoring it as a refusal would make a
+    billing problem look like the model declining to answer.
+    """
+
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(f"the LLM provider refused the request with HTTP {status}: {detail}")
+        self.status = status
+
+
 @dataclass
 class CallLedger:
     """Requests charged against `limit`, and every attempt made.

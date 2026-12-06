@@ -33,7 +33,7 @@ from jinja2 import Template
 from fhir_repair.core.fhirpath import delete_at_path, get_at_path
 from fhir_repair.core.models import PromptSegment, RepairAction, ValidationError
 from fhir_repair.llm.base import LLMProvider
-from fhir_repair.llm.calls import CallLimitReached
+from fhir_repair.llm.calls import CallLimitReached, ProviderRejected
 from fhir_repair.strategies.base import refused
 from fhir_repair.strategies.llm.runner import call_with_retry, llm_provenance
 
@@ -167,6 +167,8 @@ class InvariantStrategy:
             )
         except CallLimitReached as exc:
             return self._refuse(error, None, str(exc))
+        except ProviderRejected:
+            raise
         except Exception as exc:
             logger.warning("invariant LLM call failed: %s", exc)
             return self._refuse(error, None, f"LLM call failed: {exc}")
