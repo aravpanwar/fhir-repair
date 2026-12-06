@@ -36,6 +36,9 @@ class Completion:
     # "end_turn", "max_tokens"). A cut-off answer usually fails to parse,
     # and this tells that apart from a model that answered badly.
     finish_reason: str = ""
+    # False when the response carried no token counts, so the zeros above
+    # are unknown usage rather than a free call.
+    usage_reported: bool = True
 
 
 # Options every adapter maps onto its own request fields. Anything else in a

@@ -26,6 +26,7 @@ import yaml
 
 from fhir_repair import Repairer
 from fhir_repair.core.config import RepairConfig, load_config
+from fhir_repair.llm.calls import ProviderRejected
 from fhir_repair.validators.hapi import DEFAULT_HAPI_URL, HapiRestValidator
 
 app = typer.Typer(
@@ -92,6 +93,8 @@ def fix(
             result = repairer.repair(resource)
         except httpx.HTTPError as exc:
             _fail(f"validator request to {url} failed: {exc}")
+        except ProviderRejected as exc:
+            _fail(str(exc))
     finally:
         validator.close()
 

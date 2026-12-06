@@ -109,7 +109,8 @@ class OpenAIProvider:
         response = self._client.chat.completions.create(**request)
         latency_ms = int((time.perf_counter() - start) * 1000)
 
-        text = response.choices[0].message.content or ""
+        choice = response.choices[0] if response.choices else None
+        text = (choice.message.content if choice else None) or ""
 
         # OpenAI types `usage` as optional, and self-hosted servers vary in
         # how completely they fill it in. Missing counts report zero rather
@@ -120,12 +121,13 @@ class OpenAIProvider:
             input_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
             output_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
             cached_tokens=_cached_tokens(usage) if usage else 0,
+            usage_reported=usage is not None,
             latency_ms=latency_ms,
             # The id the server reports, which shows when a requested alias
             # is served by a different model.
             model=getattr(response, "model", None) or self._model,
             provider=self._provider_name,
-            finish_reason=getattr(response.choices[0], "finish_reason", None) or "",
+            finish_reason=getattr(choice, "finish_reason", None) or "",
         )
 
     def supports_caching(self) -> bool:

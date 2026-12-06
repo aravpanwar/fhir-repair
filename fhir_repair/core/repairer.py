@@ -211,15 +211,23 @@ class Repairer:
             before_state = snapshot(resource)
             actions: list[RepairAction] = []
             touched: set[str] = set()
+            dispatched: set[tuple[str, str]] = set()
             for chain, error in batch:
                 # The validator can report one bad value twice at the same
-                # path (an unknown code fails both the binding and the code
-                # system). Once a fix has written there, a second error on it
-                # describes the old value: dispatching it would pay for a
-                # second LLM call against a value that may already be right.
+                # field (an unknown code fails both the binding and the code
+                # system). The chain makes one decision per field per round:
+                # a second error there either describes a value a fix has
+                # already replaced, or asks the same strategies about the
+                # same value again, and an LLM strategy would be paid twice.
                 # Validation after the batch reports it again if it remains.
-                if any(_within(error.location, path) for path in touched):
+                # Errors on the whole resource are exempt: several of them
+                # there are separate problems (two invariants, say).
+                key = (error.code, error.location)
+                if (_is_field(error.location) and key in dispatched) or any(
+                    _within(error.location, path) for path in touched
+                ):
                     continue
+                dispatched.add(key)
                 action = self._invoke_chain(chain, resource, error)
                 actions.append(action)
                 if action.risk != "refused":
@@ -419,6 +427,11 @@ _UNSAFE_IN_FILENAME = re.compile(r"[^A-Za-z0-9.-]")
 
 def _file_safe(value: str) -> str:
     return _UNSAFE_IN_FILENAME.sub("_", value)[:64]
+
+
+def _is_field(location: str) -> bool:
+    """True if `location` names an element rather than the whole resource."""
+    return "." in location or "[" in location
 
 
 def _within(location: str, written: str) -> bool:

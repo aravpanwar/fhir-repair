@@ -193,3 +193,24 @@ def test_deepseek_cache_hits_are_counted():
         prompt_cache_hit_tokens = 640
 
     assert _cached_tokens(_DeepSeekUsage()) == 640
+
+
+def test_a_response_without_usage_is_flagged(fake_openai, monkeypatch):
+    """Missing counts read as zero; the flag keeps that apart from a free call."""
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+
+    from fhir_repair.llm.openai import OpenAIProvider
+
+    provider = OpenAIProvider()
+    create = provider._client.chat.completions.create
+
+    def without_usage(**kwargs):
+        response = create(**kwargs)
+        response.usage = None
+        return response
+
+    monkeypatch.setattr(provider._client.chat.completions, "create", without_usage)
+    completion = provider.complete([PromptSegment(role="user", text="hi", stable=False)])
+
+    assert completion.usage_reported is False
+    assert completion.input_tokens == 0

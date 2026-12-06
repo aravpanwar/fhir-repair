@@ -25,6 +25,7 @@ from pydantic import BaseModel
 
 from fhir_repair import Repairer
 from fhir_repair.core.config import RepairConfig, load_config
+from fhir_repair.llm.calls import ProviderRejected
 from fhir_repair.validators.hapi import HapiRestValidator
 
 
@@ -104,6 +105,9 @@ def create_app(repairer: Repairer | None = None) -> FastAPI:
                 status_code=502,
                 detail=f"validator request failed: {exc}",
             ) from exc
+        except ProviderRejected as exc:
+            # Same for an LLM provider that rejects the service's key.
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
 
         return RepairResponse(
             fixed_resource=result.fixed_resource,

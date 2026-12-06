@@ -7,7 +7,9 @@
 - `RepairResult.llm_calls`: every LLM provider attempt made during a
   repair, including failed attempts, retries and calls whose action a later
   step replaced, with tokens, latency and `finish_reason`. The audit log's
-  `llm` block also records `finish_reason`.
+  `llm` block also records `finish_reason`. `Completion.usage_reported` is
+  False when a response carried no token counts, so unknown usage is not
+  read as a free call.
 - Benchmark runs record a case id and source patient for every case, the
   manifest's SHA-256, the corpus path and the validator's own name and
   version (read from its `/metadata`). Summaries add failed and cut-off LLM
@@ -34,6 +36,15 @@
 
 ### Fixed
 
+- An LLM provider rejecting a request with 401, 402, 403 or 404 (a bad
+  key, an empty balance, no access, an unknown model) became a refusal, so
+  a run that ran out of credit carried on and scored every later case as
+  the model declining. It now raises `ProviderRejected`, which ends the
+  repair; the CLI exits 2 and the HTTP service answers 502.
+- When the validator reported two errors at one field and the model
+  declined the first, the second was dispatched too and paid for again.
+  Each field now gets one decision per round. Errors on the whole resource
+  are still dispatched separately.
 - `limits.max_llm_calls_per_resource` was charged when an LLM strategy was
   invoked, so `llm.resolve_invariant` refusing a non-invariant error without
   calling the model still used up a call. It is now charged per request

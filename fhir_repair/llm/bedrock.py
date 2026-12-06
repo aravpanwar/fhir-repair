@@ -142,6 +142,7 @@ class BedrockProvider:
             model=self._model,
             provider="bedrock",
             finish_reason=str(response.get("stopReason", "")),
+            usage_reported="usage" in response,
         )
 
     def supports_caching(self) -> bool:
