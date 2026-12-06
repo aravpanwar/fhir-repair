@@ -8,6 +8,7 @@ not here.
 from __future__ import annotations
 
 import json
+from typing import ClassVar
 
 import pytest
 
@@ -379,3 +380,132 @@ def test_concurrent_cases_keep_manifest_order(tmp_path, monkeypatch):
         label="hybrid-deepseek-flash",
     )
     assert pilot["metadata"]["label"] == "hybrid-deepseek-flash pilot-2"
+
+
+class _Validator:
+    """Flags nothing; counts calls; raises for resources whose id is in `broken`."""
+
+    def __init__(self, *args, **kwargs):
+        self.calls = 0
+
+    broken: ClassVar[set[str]] = set()
+
+    def validate(self, resource, profile=None):
+        self.calls += 1
+        if resource.get("id") in self.broken:
+            raise RuntimeError("validator answered 500 four times")
+        return []
+
+    def close(self):
+        pass
+
+
+def _corpus(tmp_path, count: int = 6):
+    manifests = []
+    for i in range(count):
+        path = tmp_path / f"Patient-{i:03d}.json"
+        path.write_text(json.dumps({"resourceType": "Patient", "id": f"37-{i}"}), "utf-8")
+        manifests.append(
+            {
+                "mutation": "date_format",
+                "description": "d",
+                "location": "Patient.birthDate",
+                "mutated_path": str(path),
+                "valid_path": str(path),
+            }
+        )
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifests), "utf-8")
+    return manifest_path
+
+
+def _run(tmp_path, manifest_path, **kwargs):
+    return run.run_benchmark(
+        corpus_dir=tmp_path,
+        manifest_path=manifest_path,
+        config=run.RepairConfig(logging={"audit_destination": str(tmp_path / "audit")}),
+        output_path=tmp_path / "out.json",
+        **kwargs,
+    )
+
+
+def _logged(tmp_path) -> list[dict]:
+    lines = (tmp_path / "out.cases.jsonl").read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines]
+
+
+def test_each_case_is_logged_and_a_resumed_run_skips_finished_cases(tmp_path, monkeypatch):
+    """The run file was written only at the end, so a late failure lost every paid case."""
+    monkeypatch.setattr(run, "HapiRestValidator", _Validator)
+    manifest_path = _corpus(tmp_path)
+
+    first = _run(tmp_path, manifest_path)
+    log = _logged(tmp_path)
+
+    assert log[0]["run"]["label"] is None
+    assert [r["case_id"] for r in log[1:]] == [f"date_format/Patient-{i:03d}" for i in range(6)]
+    assert log[1]["output"] == {"resourceType": "Patient", "id": "37-0"}
+    with pytest.raises(FileExistsError):
+        _run(tmp_path, manifest_path)
+
+    resumed = _run(tmp_path, manifest_path, resume=True)
+
+    assert resumed["results"] == first["results"]
+    assert len(_logged(tmp_path)) == 7
+    assert resumed["metadata"]["resumed"] is True
+
+
+def test_a_failing_case_is_logged_and_the_run_goes_on(tmp_path, monkeypatch):
+    monkeypatch.setattr(_Validator, "broken", {"37-2"})
+    monkeypatch.setattr(run, "HapiRestValidator", _Validator)
+    manifest_path = _corpus(tmp_path)
+
+    payload = _run(tmp_path, manifest_path)
+
+    assert payload["summary"]["errored_cases"] == 1
+    assert payload["summary"]["total"] == 5
+    assert "validator answered 500" in payload["results"][2]["error"]
+
+    monkeypatch.setattr(_Validator, "broken", set())
+    retried = _run(tmp_path, manifest_path, resume=True)
+
+    assert retried["summary"]["errored_cases"] == 0
+    assert retried["summary"]["total"] == 6
+
+
+def test_a_provider_rejection_stops_the_run_and_keeps_finished_cases(tmp_path, monkeypatch):
+    """An empty balance used to score the rest of the run as refusals."""
+    from fhir_repair.core.models import RepairResult
+    from fhir_repair.llm.calls import ProviderRejected
+
+    class _Repairer:
+        def __init__(self, validator, config):
+            pass
+
+        def repair(self, resource):
+            if resource["id"] == "37-3":
+                raise ProviderRejected(402, "Insufficient Balance")
+            return RepairResult(fixed_resource=resource, audit=[], unresolved=[], duration_ms=0)
+
+        def _metadata(self):
+            return {}
+
+    monkeypatch.setattr(run, "HapiRestValidator", _Validator)
+    monkeypatch.setattr(run, "Repairer", _Repairer)
+    manifest_path = _corpus(tmp_path)
+
+    with pytest.raises(ProviderRejected):
+        _run(tmp_path, manifest_path)
+
+    assert [r["case_id"] for r in _logged(tmp_path)[1:]] == [
+        f"date_format/Patient-{i:03d}" for i in range(3)
+    ]
+
+
+def test_resuming_a_different_run_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "HapiRestValidator", _Validator)
+    manifest_path = _corpus(tmp_path)
+    _run(tmp_path, manifest_path, label="hybrid-deepseek-flash")
+
+    with pytest.raises(ValueError, match="different run"):
+        _run(tmp_path, manifest_path, label="llm-only-deepseek-flash", resume=True)

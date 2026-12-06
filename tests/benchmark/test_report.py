@@ -128,3 +128,52 @@ def test_repeat_agreement_counts_cases_that_flip():
 
     assert report.repeat_agreement([first, second]) == 0.5
     assert report.repeat_agreement([first]) is None
+
+
+def test_repeats_that_ran_different_cases_are_refused(tmp_path):
+    """Two same-size pilots with different sample seeds pooled as 100% agreement."""
+    a = _with_results("pilot", [_case("a", "p", True)])
+    b = _with_results("pilot", [_case("b", "p", True)])
+
+    with pytest.raises(ValueError, match="different cases"):
+        report.load_runs([_write(tmp_path, "a.json", a), _write(tmp_path, "b.json", b)])
+
+
+def test_a_run_with_errored_cases_is_refused(tmp_path):
+    payload = _payload("hybrid", 0.5, errored_cases=2)
+
+    with pytest.raises(ValueError, match="errored cases"):
+        report.load_runs([_write(tmp_path, "a.json", payload)])
+
+
+def test_cost_per_correct_pools_spend_over_repeats():
+    """Averaging per run reported $1 per correct for $2 spent on one correct repair."""
+    summaries = [
+        {"total": 10, "ground_truth_match_rate": 0.0},
+        {"total": 10, "ground_truth_match_rate": 0.1},
+    ]
+
+    assert report.cost_per_correct([1.0, 1.0], summaries) == pytest.approx(2.0)
+
+
+def test_output_agreement_compares_the_repaired_resources():
+    first = _with_results("x", [{**_case("a", "p", False), "output_sha256": "1"}])
+    second = _with_results("x", [{**_case("a", "p", False), "output_sha256": "2"}])
+
+    assert report.repeat_agreement([first, second]) == 1.0
+    assert report.repeat_agreement([first, second], key="output_sha256") == 0.0
+
+
+def test_compare_arms_differences_cases_and_resamples_patients():
+    hybrid = _with_results("h", [_case(f"c{i}", f"p{i % 5}", True) for i in range(20)])
+    llm_only = _with_results("l", [_case(f"c{i}", f"p{i % 5}", i % 2 == 0) for i in range(20)])
+
+    result = report.compare_arms([hybrid], [llm_only], resamples=500)
+
+    assert result["cases"] == 20
+    assert result["patients"] == 5
+    assert result["difference"] == pytest.approx(0.5)
+    assert (result["first_better"], result["second_better"], result["tied"]) == (10, 0, 10)
+    low, high = result["interval"]
+    assert low <= 0.5 <= high
+    assert report.compare_arms([hybrid], [_with_results("x", [_case("c0", None, True)])]) is None

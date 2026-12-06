@@ -15,6 +15,22 @@
   version (read from its `/metadata`). Summaries add failed and cut-off LLM
   calls, defect leaves fixed and missed, p50 and p95 latency, class-balanced
   ground-truth rates, and the number of cases that deleted a value.
+- `benchmark.run` appends every case to a case log beside its output
+  (`<out>.cases.jsonl`) as it finishes: the result row, every LLM attempt,
+  the actions with their paths and values, the remaining errors and the
+  repaired resource. `--resume` continues a stopped run from it. A case
+  that raises is logged and the run goes on; a provider rejection stops
+  the run with the finished cases kept. Runs also record the git commit,
+  start and finish times, package and prompt versions, the price table, the
+  resolved config without its key, and `--meta KEY=VALUE` values.
+- Per-case `accepted_not_restored` (the validator accepts the output but it
+  is not the original), `rollbacks` and `output_sha256`; summaries split
+  deleted-value counts by whether the validator flagged the case.
+- `benchmark.report --compare FIRST SECOND`: the paired difference in
+  detected ground truth between two arms, with a patient bootstrap interval
+  using the same draw for both, a leave-one-patient-out range and counts of
+  cases each arm won. The report also shows whether repeats produced the
+  same output, not only the same outcome.
 - `benchmark.report` adds a validator-pass column on detected cases, a 95%
   interval for the detected ground-truth rate from a bootstrap over
   patients, case-level agreement across repeats, cost per correct repair,
@@ -70,6 +86,13 @@
   the first run's case count. It now refuses runs with different case
   counts or manifests under one label, and normalises each run by its own.
   Pilot runs (`--sample`) get ` pilot-N` added to their label.
+- A benchmark run wrote its results only when every case had finished, so
+  a failure late in a paid run lost every case before it.
+- `benchmark.report` divided cost per correct repair run by run and
+  averaged, which dropped a repeat that spent money and fixed nothing; it
+  now divides total spend by total correct repairs on flagged cases. It
+  also refuses repeats that ran different case sets, list a case twice, or
+  have errored cases.
 - Benchmark LLM call and token counts came from the audit log, which keeps
   one action per error: calls a later strategy in the chain replaced, and
   failed attempts, were missing. They now come from `RepairResult.llm_calls`.

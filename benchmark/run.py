@@ -22,18 +22,25 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
+import platform
 import random
 import re
+import subprocess
+import threading
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from fhir_repair import Repairer
 from fhir_repair.core.config import RepairConfig, load_config
 from fhir_repair.core.fhirpath import get_at_path
+from fhir_repair.core.models import RepairResult, ValidationError
+from fhir_repair.llm.calls import ProviderRejected
 from fhir_repair.validators.hapi import HapiRestValidator
 
 # Seed for choosing a pilot sample. Separate from the mutation seed, which
@@ -51,6 +58,8 @@ def run_benchmark(
     sample_seed: int = SAMPLE_SEED,
     label: str | None = None,
     workers: int = 1,
+    resume: bool = False,
+    extra_metadata: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Run the tool against every entry in the manifest and compute metrics.
 
@@ -58,6 +67,14 @@ def run_benchmark(
     for a pilot that measures token use before a full run. `workers` runs
     that many cases at once; per-case latency then includes contention for
     the validator and the LLM, so compare latency only at equal `workers`.
+
+    Each case is appended to the case log (`case_log_path(output_path)`) as
+    soon as it finishes, with every LLM attempt, the actions taken and the
+    output, so a run that stops partway keeps what it paid for. `resume`
+    skips the cases already in the log. A case that raises is logged with
+    its error and the run goes on; a provider rejection (`ProviderRejected`:
+    a bad key, an empty balance) stops the run and is raised once the
+    in-flight cases have finished.
     """
     manifest_bytes = manifest_path.read_bytes()
     manifests = json.loads(manifest_bytes)
@@ -67,80 +84,280 @@ def run_benchmark(
         # be reported as a repeat of the full run with the same label.
         label = f"{label or config.llm.model or 'run'} pilot-{sample}"
     sources = source_patients(manifests)
+    case_ids = [case_id(m) for m in manifests]
+    identity = {
+        "label": label,
+        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        "case_ids_sha256": hashlib.sha256("\n".join(case_ids).encode()).hexdigest(),
+        "config": _public_config(config),
+    }
+
+    log_path = case_log_path(output_path)
+    done = _open_case_log(log_path, identity, resume)
+    log_lock = threading.Lock()
+    stop = threading.Event()
 
     validator = HapiRestValidator(base_url=hapi_url) if hapi_url else HapiRestValidator()
     repairer = Repairer(validator=validator, config=config)
 
-    def run_case(manifest: dict[str, Any]) -> dict[str, Any]:
-        mutated = json.loads(Path(manifest["mutated_path"]).read_text(encoding="utf-8"))
-        valid = json.loads(Path(manifest["valid_path"]).read_text(encoding="utf-8"))
+    def run_case(manifest: dict[str, Any]) -> dict[str, Any] | None:
+        cid = case_id(manifest)
+        if cid in done:
+            return dict(done[cid]["result"])
+        if stop.is_set():
+            return None
+        try:
+            record = _score_case(manifest, validator, repairer, config, sources)
+        except ProviderRejected:
+            stop.set()
+            raise
+        except Exception as exc:
+            # One case failing (a validator error that outlasted its retries,
+            # say) should not discard the cases around it. It is logged and
+            # left out of the rates; a resumed run tries it again.
+            record = {
+                "result": {
+                    "case_id": cid,
+                    "mutation": manifest["mutation"],
+                    "error": f"{type(exc).__name__}: {exc}"[:500],
+                }
+            }
+        with log_lock, log_path.open("a", encoding="utf-8", newline="\n") as log:
+            log.write(json.dumps({"case_id": cid, **record}) + "\n")
+        return dict(record["result"])
 
-        # Did the validator flag the corruption at all? A mutation the
-        # validator accepts never reaches a strategy, so scoring it as a
-        # repair would credit the tool for doing nothing. Recorded per
-        # case rather than assumed per class, because whether a given
-        # corruption is detected depends on the validator and profile.
-        detected = bool(validator.validate(mutated, config.target_profile))
-
-        t0 = time.perf_counter()
-        outcome = repairer.repair(mutated)
-        duration_ms = int((time.perf_counter() - t0) * 1000)
-
-        fixed = outcome.fixed_resource
-        collateral = collateral_changes(mutated, fixed, valid)
-        return {
-            "case_id": case_id(manifest),
-            "source": sources.get(_file_name(manifest["valid_path"])),
-            "mutation": manifest["mutation"],
-            "description": manifest["description"],
-            "location": manifest["location"],
-            "validator_detected": detected,
-            "passed_validator": len(outcome.unresolved) == 0,
-            "matches_ground_truth": json_equal(fixed, valid),
-            "actions_taken": len(outcome.audit),
-            "actions_refused": sum(1 for a in outcome.audit if a.risk == "refused"),
-            "duration_ms": duration_ms,
-            **llm_usage(outcome.llm_calls),
-            "collateral_changes": collateral,
-            **defect_outcome(mutated, fixed, valid),
-            **deleted_value_outcome(manifest["location"], mutated, fixed, valid),
-        }
-
+    started_at = _utc_now()
     start = time.perf_counter()
+    rejection: ProviderRejected | None = None
     try:
         server = _server_version(validator)
         # The Repairer keeps no per-case state and its HTTP clients are
         # thread-safe, so cases can share it. Results keep manifest order.
         with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-            results = list(pool.map(run_case, manifests))
+            futures = [pool.submit(run_case, m) for m in manifests]
+            rows: list[dict[str, Any] | None] = []
+            for future in futures:
+                try:
+                    rows.append(future.result())
+                except ProviderRejected as exc:
+                    rejection = rejection or exc
+                    rows.append(None)
     finally:
         validator.close()
+    if rejection is not None:
+        raise rejection
 
+    results = [row for row in rows if row is not None]
     total_duration_ms = int((time.perf_counter() - start) * 1000)
-    summary = _aggregate(results, total_duration_ms)
+    errored = [r for r in results if "error" in r]
+    scored = [r for r in results if "error" not in r]
+    summary = _aggregate(scored, total_duration_ms)
+    summary["errored_cases"] = len(errored)
 
     payload = {
         "summary": summary,
         "results": results,
         "metadata": {
             **repairer._metadata(),
-            # Enough to tell arms apart and rerun one: the dispatch table
-            # decides which arm this is, and the options shape every call.
-            "label": label,
+            **identity,
             # What the cases were and what judged them: runs are comparable
             # only on the same manifest and the same validator.
             "corpus": str(corpus_dir),
-            "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
             "validator_server": server,
             "strategies": config.strategies,
             "llm_options": config.llm.options,
             "sample": sample,
             "sample_seed": sample_seed if sample is not None else None,
             "workers": workers,
+            "started_at": started_at,
+            "finished_at": _utc_now(),
+            "resumed": bool(done),
+            "case_log": log_path.name,
+            "environment": _environment(),
+            "extra": dict(extra_metadata or {}),
         },
     }
     output_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return payload
+
+
+def case_log_path(output_path: Path) -> Path:
+    """Where a run's per-case log lives: beside its output file."""
+    return output_path.with_name(f"{output_path.stem}.cases.jsonl")
+
+
+def _open_case_log(path: Path, identity: dict[str, Any], resume: bool) -> dict[str, dict[str, Any]]:
+    """Start a case log, or read one back to resume; return the finished cases.
+
+    A log belongs to one run identity (label, manifest, cases, config).
+    Resuming with a different one would mix two runs, so it is refused, as
+    is starting a new run over an existing log.
+    """
+    if not resume or not path.exists():
+        if path.exists() and path.stat().st_size:
+            raise FileExistsError(f"{path} already holds cases; pass --resume or use another --out")
+        path.write_text(json.dumps({"run": identity}) + "\n", encoding="utf-8", newline="\n")
+        return {}
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines or json.loads(lines[0]).get("run") != identity:
+        raise ValueError(
+            f"{path} belongs to a different run; resume needs the same label, manifest and config"
+        )
+    done: dict[str, dict[str, Any]] = {}
+    for line in lines[1:]:
+        record = json.loads(line)
+        if "error" in record["result"]:
+            done.pop(record["case_id"], None)
+        else:
+            done[record["case_id"]] = record
+    return done
+
+
+def _score_case(
+    manifest: dict[str, Any],
+    validator: Any,
+    repairer: Repairer,
+    config: RepairConfig,
+    sources: dict[str, str],
+) -> dict[str, Any]:
+    """Repair one case and return its log record: the result row and the evidence."""
+    mutated = json.loads(Path(manifest["mutated_path"]).read_text(encoding="utf-8"))
+    valid = json.loads(Path(manifest["valid_path"]).read_text(encoding="utf-8"))
+
+    # Did the validator flag the corruption at all? A mutation the
+    # validator accepts never reaches a strategy, so scoring it as a
+    # repair would credit the tool for doing nothing. Recorded per
+    # case rather than assumed per class, because whether a given
+    # corruption is detected depends on the validator and profile.
+    initial_errors = validator.validate(mutated, config.target_profile)
+    detected = bool(initial_errors)
+
+    t0 = time.perf_counter()
+    outcome = repairer.repair(mutated)
+    duration_ms = int((time.perf_counter() - t0) * 1000)
+
+    fixed = outcome.fixed_resource
+    exact = json_equal(fixed, valid)
+    passed = len(outcome.unresolved) == 0
+    output_sha256 = _json_sha256(fixed)
+    result = {
+        "case_id": case_id(manifest),
+        "source": sources.get(_file_name(manifest["valid_path"])),
+        "mutation": manifest["mutation"],
+        "description": manifest["description"],
+        "location": manifest["location"],
+        "validator_detected": detected,
+        "passed_validator": passed,
+        "matches_ground_truth": exact,
+        # The validator accepts the output but it is not the original: the
+        # repair a validator-only check would wrongly call a success.
+        "accepted_not_restored": detected and passed and not exact,
+        "actions_taken": len(outcome.audit),
+        "actions_refused": sum(1 for a in outcome.audit if a.risk == "refused"),
+        "rollbacks": sum(
+            1 for a in outcome.audit if a.explanation.startswith("Refused after rollback")
+        ),
+        "duration_ms": duration_ms,
+        "output_sha256": output_sha256,
+        **llm_usage(outcome.llm_calls),
+        "collateral_changes": collateral_changes(mutated, fixed, valid),
+        **defect_outcome(mutated, fixed, valid),
+        **deleted_value_outcome(manifest["location"], mutated, fixed, valid),
+    }
+    return {
+        "result": result,
+        "finished_at": _utc_now(),
+        "initial_errors": [_error_record(e) for e in initial_errors],
+        "unresolved": [_error_record(e) for e in outcome.unresolved],
+        "actions": _action_records(outcome),
+        "llm_calls": outcome.llm_calls,
+        "output": fixed,
+    }
+
+
+def _error_record(error: ValidationError) -> dict[str, str]:
+    return {"code": error.code, "location": error.location, "message": error.message}
+
+
+def _action_records(outcome: RepairResult) -> list[dict[str, Any]]:
+    """Every action, applied or refused, with where it wrote and what it did."""
+    return [
+        {
+            "error": _error_record(action.error),
+            "strategy": action.strategy,
+            "risk": action.risk,
+            "path": action.written_path,
+            "removed": action.removed,
+            "before": action.before,
+            "after": action.after,
+            "explanation": action.explanation,
+        }
+        for action in outcome.audit
+    ]
+
+
+def _json_sha256(value: Any) -> str:
+    """Hash of canonical JSON, so equal outputs hash alike across runs."""
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _public_config(config: RepairConfig) -> dict[str, Any]:
+    """The resolved config as run, without the API key."""
+    data = config.model_dump(mode="json")
+    data.get("llm", {}).pop("api_key", None)
+    return data
+
+
+def _environment() -> dict[str, Any]:
+    """Code, dependency and prompt versions, so a run can be audited later."""
+    here = Path(__file__).resolve().parent
+    prompts = here.parent / "fhir_repair" / "strategies" / "llm" / "prompts"
+    prices = here / "prices.json"
+    versions = {}
+    for package in ("fhir-repair", "httpx", "openai", "anthropic", "boto3"):
+        try:
+            versions[package] = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError:
+            continue
+    return {
+        "git_commit": _git_commit(here),
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "packages": versions,
+        "prompt_sha256": {
+            path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in sorted(prompts.glob("*"))
+            if path.is_file()
+        },
+        "prices": json.loads(prices.read_text(encoding="utf-8")) if prices.exists() else None,
+    }
+
+
+def _git_commit(directory: Path) -> str | None:
+    """The checked-out commit, with "-dirty" if files were changed, or None."""
+    try:
+        commit = subprocess.run(
+            ["git", "-C", str(directory), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "-C", str(directory), "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return f"{commit}-dirty" if dirty else commit
+
+
+def _utc_now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def stratified_sample(
@@ -387,13 +604,24 @@ def _aggregate(results: list[dict[str, Any]], total_duration_ms: int) -> dict[st
         "defects_missed": sum(r.get("defects_missed", 0) for r in results),
         "defects_introduced": sum(len(r.get("collateral_changes", [])) for r in results),
         "cases_with_collateral_changes": sum(1 for r in results if r.get("collateral_changes")),
-        # With its denominator: the cases that deleted a value.
-        "deleted_value_cases": sum(
-            1 for r in results if r.get("deleted_value_written") is not None
+        "accepted_not_restored": sum(1 for r in results if r.get("accepted_not_restored")),
+        "rollbacks": sum(r.get("rollbacks", 0) for r in results),
+        # With their denominators: the cases that deleted a value, and those
+        # among them the validator flagged (a required element) rather than
+        # accepted (an optional one, which nothing prompts the tool to fill).
+        "deleted_value_cases": len(deletions(results)),
+        "deleted_values_written": sum(1 for r in deletions(results) if r["deleted_value_written"]),
+        "deleted_value_cases_detected": len(deletions(detected)),
+        "deleted_values_written_detected": sum(
+            1 for r in deletions(detected) if r["deleted_value_written"]
         ),
-        "deleted_values_written": sum(1 for r in results if r.get("deleted_value_written")),
     }
     return summary
+
+
+def deletions(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The cases whose mutation deleted a value."""
+    return [r for r in results if r.get("deleted_value_written") is not None]
 
 
 def _rate(results: list[dict[str, Any]], key: str) -> float | None:
@@ -508,20 +736,49 @@ def main() -> None:
         default=None,
         help="Name for this run; repeats of one arm share a label. Defaults to the model id.",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Continue a stopped run from its case log, skipping the cases it finished.",
+    )
+    parser.add_argument(
+        "--meta",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Record a value in the run's metadata, such as the validator image digest.",
+    )
     args = parser.parse_args()
 
+    extra = {}
+    for item in args.meta:
+        key, sep, value = item.partition("=")
+        if not sep or not key:
+            parser.error(f"--meta needs KEY=VALUE, got {item!r}")
+        extra[key] = value
+
     config = load_config(args.config) if args.config else RepairConfig()
-    payload = run_benchmark(
-        corpus_dir=args.corpus,
-        manifest_path=args.manifest,
-        config=config,
-        output_path=args.out,
-        hapi_url=args.hapi_url,
-        sample=args.sample,
-        sample_seed=args.sample_seed,
-        label=args.label,
-        workers=args.workers,
-    )
+    try:
+        payload = run_benchmark(
+            corpus_dir=args.corpus,
+            manifest_path=args.manifest,
+            config=config,
+            output_path=args.out,
+            hapi_url=args.hapi_url,
+            sample=args.sample,
+            sample_seed=args.sample_seed,
+            label=args.label,
+            workers=args.workers,
+            resume=args.resume,
+            extra_metadata=extra,
+        )
+    except ProviderRejected as exc:
+        raise SystemExit(
+            f"run stopped: {exc}. finished cases are in {case_log_path(args.out)}; "
+            "fix the cause and rerun with --resume"
+        ) from None
+    except (FileExistsError, ValueError) as exc:
+        raise SystemExit(str(exc)) from None
     print(json.dumps(payload["summary"], indent=2))
 
     if args.leaderboard is not None:
