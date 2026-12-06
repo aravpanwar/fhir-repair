@@ -131,8 +131,11 @@ Three limits bound the loop:
 - Stuck detector: an attempt that leaves the error set (by code and
   location) as it found it ends the loop, since another attempt would make
   the same moves.
-- `max_llm_calls_per_resource` (default 5): caps LLM strategy invocations
-  for one resource. Once it is spent, LLM strategies refuse.
+- `max_llm_calls_per_resource` (default 5): caps the requests sent to the
+  LLM provider for one resource; a retried request counts once, and a
+  strategy that refuses without calling costs nothing. Once it is spent,
+  LLM strategies refuse. Every attempt, failed ones included, is listed in
+  `RepairResult.llm_calls`.
 
 Whatever the last validation reports is the unresolved list, so an error a
 later fix cleared is not reported, and one a fix uncovered is.
