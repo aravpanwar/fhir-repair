@@ -4,6 +4,19 @@
 
 ### Added
 
+- `RepairResult.llm_calls`: every LLM provider attempt made during a
+  repair, including failed attempts, retries and calls whose action a later
+  step replaced, with tokens, latency and `finish_reason`. The audit log's
+  `llm` block also records `finish_reason`.
+- Benchmark runs record a case id and source patient for every case, the
+  manifest's SHA-256, the corpus path and the validator's own name and
+  version (read from its `/metadata`). Summaries add failed and cut-off LLM
+  calls, defect leaves fixed and missed, p50 and p95 latency, class-balanced
+  ground-truth rates, and the number of cases that deleted a value.
+- `benchmark.report` adds a validator-pass column on detected cases, a 95%
+  interval for the detected ground-truth rate from a bootstrap over
+  patients, case-level agreement across repeats, cost per correct repair,
+  and defects fixed, missed and introduced.
 - `llm.options`, passed to every provider call: `max_tokens` and
   `temperature` override the adapter defaults (a null `temperature` sends
   none), and other keys go to the vendor as given, such as DeepSeek's
@@ -21,6 +34,34 @@
 
 ### Fixed
 
+- `limits.max_llm_calls_per_resource` was charged when an LLM strategy was
+  invoked, so `llm.resolve_invariant` refusing a non-invariant error without
+  calling the model still used up a call. It is now charged per request
+  sent to the provider.
+- The validator can report one bad value twice at the same path. Both
+  errors were dispatched in the same batch, so an LLM strategy was paid
+  twice for one fix. An error at a path an earlier fix in the batch wrote is
+  now left for the next validation.
+- The generic `llm` and `llm.suggest_terminology_match` strategies could
+  write where no value was, creating an element, without
+  `allow_add_missing_required_field`. They now refuse unless the guard
+  allows it.
+- LLM strategies called the model for errors reported against the whole
+  resource (a missing required element), then refused because the answer
+  had nowhere to go. They now refuse before calling.
+- Benchmark ground truth, collateral changes and deleted-value matches
+  compared JSON with Python's `==`, for which `True == 1` and `1 == 1.0`, so
+  a repair that changed a value's JSON type could score as exact.
+- A written null where the mutation deleted a field was scored as nothing
+  written.
+- `benchmark.report` averaged repeats under one label even when they ran
+  different cases (a pilot and a full run), and normalised every repeat by
+  the first run's case count. It now refuses runs with different case
+  counts or manifests under one label, and normalises each run by its own.
+  Pilot runs (`--sample`) get ` pilot-N` added to their label.
+- Benchmark LLM call and token counts came from the audit log, which keeps
+  one action per error: calls a later strategy in the chain replaced, and
+  failed attempts, were missing. They now come from `RepairResult.llm_calls`.
 - The Synthea extractor filled each quota from the first bundle, so 80 of
   Corpus A's 100 resources, and 258 of its 410 cases, were one patient's
   records. Each bundle now gives at most one resource of each type

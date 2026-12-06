@@ -32,6 +32,10 @@ class Completion:
     latency_ms: int = 0
     model: str = ""
     provider: str = ""
+    # Why generation stopped, as the vendor words it ("stop", "length",
+    # "end_turn", "max_tokens"). A cut-off answer usually fails to parse,
+    # and this tells that apart from a model that answered badly.
+    finish_reason: str = ""
 
 
 # Options every adapter maps onto its own request fields. Anything else in a

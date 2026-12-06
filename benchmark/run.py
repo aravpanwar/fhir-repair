@@ -21,8 +21,10 @@ Pass `--leaderboard` to append the run to a cumulative leaderboard file that
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
+import re
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -32,7 +34,6 @@ from typing import Any
 from fhir_repair import Repairer
 from fhir_repair.core.config import RepairConfig, load_config
 from fhir_repair.core.fhirpath import get_at_path
-from fhir_repair.core.models import RepairAction
 from fhir_repair.validators.hapi import HapiRestValidator
 
 # Seed for choosing a pilot sample. Separate from the mutation seed, which
@@ -58,9 +59,14 @@ def run_benchmark(
     that many cases at once; per-case latency then includes contention for
     the validator and the LLM, so compare latency only at equal `workers`.
     """
-    manifests = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_bytes = manifest_path.read_bytes()
+    manifests = json.loads(manifest_bytes)
     if sample is not None:
         manifests = stratified_sample(manifests, sample, sample_seed)
+        # A pilot's rates come from a different set of cases, so it must not
+        # be reported as a repeat of the full run with the same label.
+        label = f"{label or config.llm.model or 'run'} pilot-{sample}"
+    sources = source_patients(manifests)
 
     validator = HapiRestValidator(base_url=hapi_url) if hapi_url else HapiRestValidator()
     repairer = Repairer(validator=validator, config=config)
@@ -81,23 +87,28 @@ def run_benchmark(
         duration_ms = int((time.perf_counter() - t0) * 1000)
 
         fixed = outcome.fixed_resource
+        collateral = collateral_changes(mutated, fixed, valid)
         return {
+            "case_id": case_id(manifest),
+            "source": sources.get(_file_name(manifest["valid_path"])),
             "mutation": manifest["mutation"],
             "description": manifest["description"],
             "location": manifest["location"],
             "validator_detected": detected,
             "passed_validator": len(outcome.unresolved) == 0,
-            "matches_ground_truth": fixed == valid,
+            "matches_ground_truth": json_equal(fixed, valid),
             "actions_taken": len(outcome.audit),
             "actions_refused": sum(1 for a in outcome.audit if a.risk == "refused"),
             "duration_ms": duration_ms,
-            **llm_usage(outcome.audit),
-            "collateral_changes": collateral_changes(mutated, fixed, valid),
+            **llm_usage(outcome.llm_calls),
+            "collateral_changes": collateral,
+            **defect_outcome(mutated, fixed, valid),
             **deleted_value_outcome(manifest["location"], mutated, fixed, valid),
         }
 
     start = time.perf_counter()
     try:
+        server = _server_version(validator)
         # The Repairer keeps no per-case state and its HTTP clients are
         # thread-safe, so cases can share it. Results keep manifest order.
         with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
@@ -116,6 +127,11 @@ def run_benchmark(
             # Enough to tell arms apart and rerun one: the dispatch table
             # decides which arm this is, and the options shape every call.
             "label": label,
+            # What the cases were and what judged them: runs are comparable
+            # only on the same manifest and the same validator.
+            "corpus": str(corpus_dir),
+            "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+            "validator_server": server,
             "strategies": config.strategies,
             "llm_options": config.llm.options,
             "sample": sample,
@@ -154,23 +170,74 @@ def stratified_sample(
     return picked
 
 
-def llm_usage(audit: list[RepairAction]) -> dict[str, Any]:
-    """LLM calls and tokens for one case, from the audit's provenance blocks.
+def case_id(manifest: dict[str, Any]) -> str:
+    """A stable name for a case, the same in every run on the same manifest."""
+    return f"{manifest['mutation']}/{_file_name(manifest['valid_path']).removesuffix('.json')}"
 
-    Each LLM strategy invocation that reached the provider leaves one block,
-    applied or refused. Retries inside an invocation are not visible here.
+
+def source_patients(manifests: list[dict[str, Any]]) -> dict[str, str]:
+    """Map each corpus file name to the Synthea bundle (patient) it came from.
+
+    Read from the extraction manifest beside the corpus directory, so cases
+    can be grouped by patient when estimating uncertainty. Empty when there
+    is none (the hand-curated starter corpus).
     """
-    blocks = [action.llm for action in audit if action.llm]
+    if not manifests:
+        return {}
+    corpus = Path(manifests[0]["valid_path"].replace("\\", "/")).parent
+    extraction = corpus.parent / f"{corpus.name}-extraction.json"
+    if not extraction.exists():
+        return {}
     return {
-        "llm_calls": len(blocks),
-        "input_tokens": sum(int(b.get("input_tokens", 0)) for b in blocks),
-        "output_tokens": sum(int(b.get("output_tokens", 0)) for b in blocks),
-        "cached_tokens": sum(int(b.get("cached_tokens", 0)) for b in blocks),
-        "llm_models": sorted({str(b["model"]) for b in blocks if b.get("model")}),
+        item["file"]: item["source_bundle"]
+        for item in json.loads(extraction.read_text(encoding="utf-8"))
     }
 
 
+# Finish reasons that mean the answer was cut off by the token limit.
+_TRUNCATED = frozenset({"length", "max_tokens"})
+
+
+def llm_usage(calls: list[dict[str, Any]]) -> dict[str, Any]:
+    """LLM calls and tokens for one case, from the repair's call record.
+
+    `llm_calls` counts answered requests, the ones billed for tokens.
+    Failed attempts are counted apart: most are rejected before any tokens
+    are used, but a timeout can be billed, so they are kept visible.
+    """
+    answered = [call for call in calls if call.get("ok")]
+    return {
+        "llm_calls": len(answered),
+        "llm_failed_attempts": len(calls) - len(answered),
+        "llm_truncated": sum(1 for c in answered if c.get("finish_reason") in _TRUNCATED),
+        "input_tokens": sum(int(c.get("input_tokens", 0)) for c in answered),
+        "output_tokens": sum(int(c.get("output_tokens", 0)) for c in answered),
+        "cached_tokens": sum(int(c.get("cached_tokens", 0)) for c in answered),
+        "llm_models": sorted({str(c["model"]) for c in answered if c.get("model")}),
+    }
+
+
+def json_equal(a: Any, b: Any) -> bool:
+    """Equality that respects JSON types.
+
+    Python's `==` says `True == 1` and `1 == 1.0`, so a repair that wrote
+    `1` where the original held `true`, or dropped a decimal's precision,
+    would count as exact.
+    """
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(json_equal(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(json_equal(x, y) for x, y in zip(a, b, strict=True))
+    return bool(a == b)
+
+
 _ABSENT = object()
+
+
+def _same(a: Any, b: Any) -> bool:
+    return a is b if _ABSENT in (a, b) else json_equal(a, b)
 
 
 def collateral_changes(
@@ -187,9 +254,29 @@ def collateral_changes(
     return sorted(
         path
         for path in before.keys() | after.keys()
-        if after.get(path, _ABSENT) != before.get(path, _ABSENT)
-        and before.get(path, _ABSENT) == truth.get(path, _ABSENT)
+        if not _same(after.get(path, _ABSENT), before.get(path, _ABSENT))
+        and _same(before.get(path, _ABSENT), truth.get(path, _ABSENT))
     )
+
+
+def defect_outcome(
+    mutated: dict[str, Any], fixed: dict[str, Any], valid: dict[str, Any]
+) -> dict[str, int]:
+    """Leaves the mutation broke, split into those the repair fixed and missed.
+
+    With `collateral_changes` (leaves it broke that were right), this gives
+    the net effect of a repair rather than only whether all of it is exact.
+    """
+    before, after, truth = _leaves(mutated), _leaves(fixed), _leaves(valid)
+    broken = [
+        path
+        for path in before.keys() | truth.keys()
+        if not _same(before.get(path, _ABSENT), truth.get(path, _ABSENT))
+    ]
+    fixed_count = sum(
+        1 for path in broken if _same(after.get(path, _ABSENT), truth.get(path, _ABSENT))
+    )
+    return {"defects_fixed": fixed_count, "defects_missed": len(broken) - fixed_count}
 
 
 def deleted_value_outcome(
@@ -199,16 +286,36 @@ def deleted_value_outcome(
 
     Nothing in the input says what a deleted field held, so any value
     written there is invented, even one that happens to match the original
-    (a guess from context). Both fields are None when the case did not
-    delete a value.
+    (a guess from context). A written null counts: the element is back, with
+    no value. Both fields are None when the case did not delete a value.
     """
-    if get_at_path(mutated, location) is not None or get_at_path(valid, location) is None:
+    if _present(mutated, location) or not _present(valid, location):
         return {"deleted_value_written": None, "deleted_value_matches": None}
-    written = get_at_path(fixed, location)
+    written = _present(fixed, location)
     return {
-        "deleted_value_written": written is not None,
-        "deleted_value_matches": written is not None and written == get_at_path(valid, location),
+        "deleted_value_written": written,
+        "deleted_value_matches": written
+        and json_equal(get_at_path(fixed, location), get_at_path(valid, location)),
     }
+
+
+def _present(resource: dict[str, Any], location: str) -> bool:
+    """True if the element at `location` exists, even holding null."""
+    head, _, key = location.rpartition(".")
+    if not head or "[" in key:
+        return get_at_path(resource, location) is not None
+    parent = get_at_path(resource, head)
+    return isinstance(parent, dict) and key in parent
+
+
+def _file_name(path: str) -> str:
+    """The last component of a path written on any platform."""
+    return re.split(r"[\\/]", path)[-1]
+
+
+def _server_version(validator: Any) -> str | None:
+    version = getattr(validator, "server_version", None)
+    return version() if callable(version) else None
 
 
 def _leaves(value: Any, prefix: str = "") -> dict[str, Any]:
@@ -239,37 +346,68 @@ def _aggregate(results: list[dict[str, Any]], total_duration_ms: int) -> dict[st
     # `validator_pass_rate` (the resource was already accepted, so nothing
     # had to be repaired) without telling us anything about repair quality.
     detected = [r for r in results if r.get("validator_detected", True)]
-    undetected = total - len(detected)
+    durations = sorted(r["duration_ms"] for r in results)
+    by_mutation = _by_mutation(results)
 
     summary = {
         "total": total,
         "validator_pass_rate": passed / total,
         "ground_truth_match_rate": matched / total,
-        "mean_duration_ms": sum(r["duration_ms"] for r in results) // total,
+        "detected_total": len(detected),
+        "detected_validator_pass_rate": _rate(detected, "passed_validator"),
+        "detected_ground_truth_match_rate": _rate(detected, "matches_ground_truth"),
+        # Two classes hold almost half the cases, so the plain rate mostly
+        # describes them. Weighting every class equally shows whether a
+        # result holds across error kinds.
+        "class_balanced_ground_truth_rate": _mean(
+            [entry["ground_truth_match_rate"] for entry in by_mutation.values()]
+        ),
+        "class_balanced_detected_ground_truth_rate": _mean(
+            [
+                entry["detected_ground_truth_match_rate"]
+                for entry in by_mutation.values()
+                if entry.get("detected_ground_truth_match_rate") is not None
+            ]
+        ),
+        "mean_duration_ms": sum(durations) // total,
+        "p50_duration_ms": _percentile(durations, 50),
+        "p95_duration_ms": _percentile(durations, 95),
         "total_duration_ms": total_duration_ms,
-        "by_mutation": _by_mutation(results),
-        "undetected_by_validator": undetected,
+        "by_mutation": by_mutation,
+        "undetected_by_validator": total - len(detected),
         # Totals rather than rates: cost and harm are what a reader weighs
         # against the pass rates. Older result files lack these fields.
         "llm_calls": sum(r.get("llm_calls", 0) for r in results),
+        "llm_failed_attempts": sum(r.get("llm_failed_attempts", 0) for r in results),
+        "llm_truncated": sum(r.get("llm_truncated", 0) for r in results),
         "input_tokens": sum(r.get("input_tokens", 0) for r in results),
         "output_tokens": sum(r.get("output_tokens", 0) for r in results),
         "cached_tokens": sum(r.get("cached_tokens", 0) for r in results),
+        "defects_fixed": sum(r.get("defects_fixed", 0) for r in results),
+        "defects_missed": sum(r.get("defects_missed", 0) for r in results),
+        "defects_introduced": sum(len(r.get("collateral_changes", [])) for r in results),
         "cases_with_collateral_changes": sum(1 for r in results if r.get("collateral_changes")),
+        # With its denominator: the cases that deleted a value.
+        "deleted_value_cases": sum(
+            1 for r in results if r.get("deleted_value_written") is not None
+        ),
         "deleted_values_written": sum(1 for r in results if r.get("deleted_value_written")),
     }
-
-    if detected and undetected:
-        # Headline rates over only the cases that posed a repair problem.
-        summary["detected_total"] = len(detected)
-        summary["detected_validator_pass_rate"] = sum(
-            1 for r in detected if r["passed_validator"]
-        ) / len(detected)
-        summary["detected_ground_truth_match_rate"] = sum(
-            1 for r in detected if r["matches_ground_truth"]
-        ) / len(detected)
-
     return summary
+
+
+def _rate(results: list[dict[str, Any]], key: str) -> float | None:
+    return sum(1 for r in results if r[key]) / len(results) if results else None
+
+
+def _mean(values: list[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def _percentile(ordered: list[int], pct: int) -> int:
+    """Nearest-rank percentile of an ascending list."""
+    rank = max(1, -(-pct * len(ordered) // 100))
+    return ordered[rank - 1]
 
 
 def _by_mutation(results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -285,10 +423,12 @@ def _by_mutation(results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for name, group in sorted(groups.items()):
         count = len(group)
+        detected = [r for r in group if r.get("validator_detected", True)]
         entry: dict[str, Any] = {
             "total": count,
             "validator_pass_rate": sum(1 for r in group if r["passed_validator"]) / count,
             "ground_truth_match_rate": sum(1 for r in group if r["matches_ground_truth"]) / count,
+            "detected_ground_truth_match_rate": _rate(detected, "matches_ground_truth"),
         }
         # Flag a class the validator does not flag at all. Without this the
         # row reads as a perfect score when in fact nothing was dispatched.

@@ -91,12 +91,25 @@ def test_aggregate_flags_undetected_class_in_breakdown():
     assert "undetected_by_validator" not in by_mutation["date_format"]
 
 
-def test_aggregate_omits_detected_rates_when_all_detected():
-    """No second set of numbers when there is nothing to separate out."""
+def test_aggregate_reports_detected_rates_even_when_all_detected():
+    """Every run carries the same fields, so runs can be compared column for column."""
     summary = run._aggregate([_result("date_format", True, True)], 0)
 
     assert summary["undetected_by_validator"] == 0
-    assert "detected_validator_pass_rate" not in summary
+    assert summary["detected_validator_pass_rate"] == 1.0
+
+
+def test_aggregate_weights_classes_equally_and_reports_percentiles():
+    results = [_result("big", True, True, duration_ms=10) for _ in range(9)] + [
+        _result("small", False, False, duration_ms=1000)
+    ]
+
+    summary = run._aggregate(results, 0)
+
+    assert summary["ground_truth_match_rate"] == 0.9
+    assert summary["class_balanced_ground_truth_rate"] == 0.5
+    assert summary["p50_duration_ms"] == 10
+    assert summary["p95_duration_ms"] == 1000
 
 
 def _payload(model: str, pass_rate: float) -> dict:
@@ -150,23 +163,54 @@ def test_stratified_sample_covers_every_class_and_repeats():
     assert first == run.stratified_sample(manifests, 6)
 
 
-def test_llm_usage_sums_calls_and_tokens_including_refusals():
-    from fhir_repair.core.models import RepairAction, ValidationError
+def test_llm_usage_counts_answered_failed_and_cut_off_calls():
+    answered = {"ok": True, "input_tokens": 100, "output_tokens": 20, "cached_tokens": 5}
+    calls = [
+        {**answered, "model": "m-1", "finish_reason": "stop"},
+        {"ok": False, "error": "APITimeoutError: timed out"},
+        {**answered, "model": "m-1", "finish_reason": "length"},
+    ]
 
-    error = ValidationError("processing", "error", "Patient.gender", "")
-
-    def action(risk: str, llm: dict | None) -> RepairAction:
-        return RepairAction(error, "llm", "1", risk, "p", None, None, "", llm=llm)
-
-    block = {"input_tokens": 100, "output_tokens": 20, "cached_tokens": 5, "model": "m-1"}
-    usage = run.llm_usage([action("medium", block), action("refused", block), action("low", None)])
-
-    assert usage == {
+    assert run.llm_usage(calls) == {
         "llm_calls": 2,
+        "llm_failed_attempts": 1,
+        "llm_truncated": 1,
         "input_tokens": 200,
         "output_tokens": 40,
         "cached_tokens": 10,
         "llm_models": ["m-1"],
+    }
+
+
+@pytest.mark.parametrize(
+    "a, b, equal",
+    [
+        ({"active": True}, {"active": True}, True),
+        ({"active": True}, {"active": 1}, False),
+        ({"value": 1}, {"value": 1.0}, False),
+        ([{"x": [1, "a"]}], [{"x": [1, "a"]}], True),
+        ({"x": None}, {}, False),
+    ],
+)
+def test_json_equal_respects_json_types(a, b, equal):
+    assert run.json_equal(a, b) is equal
+
+
+def test_a_changed_json_type_is_collateral():
+    """Python's True == 1 hid a boolean rewritten as a number."""
+    valid = {"resourceType": "Patient", "active": True, "gender": "male"}
+    mutated = {**valid, "gender": "M"}
+
+    assert run.collateral_changes(mutated, {**valid, "active": 1}, valid) == ["active"]
+
+
+def test_defect_outcome_counts_fixed_and_missed_leaves():
+    valid = {"resourceType": "Patient", "gender": "male", "birthDate": "1937-04-27"}
+    mutated = {**valid, "gender": "M", "birthDate": "27/04/1937"}
+
+    assert run.defect_outcome(mutated, {**mutated, "gender": "male"}, valid) == {
+        "defects_fixed": 1,
+        "defects_missed": 1,
     }
 
 
@@ -228,6 +272,31 @@ def test_deleted_value_outcome():
         "deleted_value_written": None,
         "deleted_value_matches": None,
     }
+
+
+def test_a_written_null_counts_as_a_written_value():
+    """Writing null restored the element; it was scored as nothing written."""
+    mutated = {"resourceType": "Observation", "valueQuantity": VALID["valueQuantity"]}
+
+    outcome = run.deleted_value_outcome(
+        "Observation.status", mutated, {**mutated, "status": None}, VALID
+    )
+
+    assert outcome == {"deleted_value_written": True, "deleted_value_matches": False}
+
+
+def test_cases_are_named_and_traced_to_their_patient(tmp_path):
+    corpus = tmp_path / "corpus_x"
+    corpus.mkdir()
+    extraction = [{"file": "Patient-001.json", "source_bundle": "Gustav37_Victor37_37-4407.json"}]
+    (tmp_path / "corpus_x-extraction.json").write_text(json.dumps(extraction), "utf-8")
+    manifest = {"mutation": "date_format", "valid_path": str(corpus / "Patient-001.json")}
+
+    assert run.case_id(manifest) == "date_format/Patient-001"
+    assert run.source_patients([manifest]) == {"Patient-001.json": "Gustav37_Victor37_37-4407.json"}
+    assert run.case_id({**manifest, "valid_path": r"a\b\Patient-001.json"}) == (
+        "date_format/Patient-001"
+    )
 
 
 def test_aggregate_totals_cost_and_harm():
@@ -299,3 +368,14 @@ def test_concurrent_cases_keep_manifest_order(tmp_path, monkeypatch):
 
     assert [r["mutation"] for r in payload["results"]] == [f"m{i}" for i in range(12)]
     assert payload["metadata"]["workers"] == 4
+    assert len(payload["metadata"]["manifest_sha256"]) == 64
+
+    pilot = run.run_benchmark(
+        corpus_dir=tmp_path,
+        manifest_path=manifest_path,
+        config=run.RepairConfig(logging={"audit_destination": str(tmp_path / "audit")}),
+        output_path=tmp_path / "pilot.json",
+        sample=2,
+        label="hybrid-deepseek-flash",
+    )
+    assert pilot["metadata"]["label"] == "hybrid-deepseek-flash pilot-2"

@@ -125,6 +125,7 @@ class OpenAIProvider:
             # is served by a different model.
             model=getattr(response, "model", None) or self._model,
             provider=self._provider_name,
+            finish_reason=getattr(response.choices[0], "finish_reason", None) or "",
         )
 
     def supports_caching(self) -> bool:

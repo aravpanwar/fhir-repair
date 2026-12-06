@@ -15,7 +15,7 @@ import re
 import time
 import uuid
 from collections.abc import Iterator
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -32,25 +32,13 @@ from fhir_repair.core.dispatcher import (
 from fhir_repair.core.fhirpath import delete_at_path, set_at_path
 from fhir_repair.core.guard import HallucinationGuard
 from fhir_repair.core.models import RepairAction, RepairResult, ValidationError
+from fhir_repair.llm.calls import current_ledger, open_ledger
 from fhir_repair.strategies.base import refused
 
 if TYPE_CHECKING:
     from fhir_repair.llm.base import LLMProvider
     from fhir_repair.strategies.registry import StrategyRegistry
     from fhir_repair.validators.base import Validator
-
-
-@dataclass
-class _LLMBudget:
-    """LLM strategy invocations left for the resource being repaired.
-
-    Made fresh for each `repair()` call and passed down, rather than kept on
-    the Repairer, because the HTTP service shares one Repairer across
-    threads. An invocation counts once however many times the strategy
-    retries a failed call inside it.
-    """
-
-    calls_left: int
 
 
 class Repairer:
@@ -131,6 +119,7 @@ class Repairer:
             backoff_base_s=self._config.llm.backoff_base_s,
             backoff_max_s=self._config.llm.backoff_max_s,
             request_options=self._config.llm.options,
+            allow_create=self._guard.is_allowed("allow_add_missing_required_field"),
         )
 
     def repair(self, resource: dict[str, Any]) -> RepairResult:
@@ -152,14 +141,14 @@ class Repairer:
             )
 
         initial = errors
-        budget = _LLMBudget(self._config.limits.max_llm_calls_per_resource)
-        with self._open_audit(working) as audit_writer:
+        limit = self._config.limits.max_llm_calls_per_resource
+        with open_ledger(limit) as calls, self._open_audit(working) as audit_writer:
             for _ in range(self._config.limits.max_attempts):
                 plan = build_plan(errors, self._resolver)
                 if not plan.batches:
                     break
 
-                actions, after = self._run_plan(working, plan, errors, audit_writer, budget)
+                actions, after = self._run_plan(working, plan, errors, audit_writer)
                 audit.extend(actions)
 
                 # An attempt that leaves the error set as it found it would
@@ -188,6 +177,7 @@ class Repairer:
             unresolved=unresolved,
             duration_ms=duration_ms,
             metadata=self._metadata(),
+            llm_calls=list(calls.attempts),
         )
 
     def _run_plan(
@@ -196,7 +186,6 @@ class Repairer:
         plan: DispatchPlan,
         errors: list[ValidationError],
         audit_writer: AuditWriter,
-        budget: _LLMBudget,
     ) -> tuple[list[RepairAction], list[ValidationError]]:
         """Execute a plan against `resource`, mutating it in place.
 
@@ -220,8 +209,21 @@ class Repairer:
                 continue
 
             before_state = snapshot(resource)
-            actions = [self._invoke_chain(chain, resource, error, budget) for chain, error in batch]
-            touched = {action.written_path for action in actions if action.risk != "refused"}
+            actions: list[RepairAction] = []
+            touched: set[str] = set()
+            for chain, error in batch:
+                # The validator can report one bad value twice at the same
+                # path (an unknown code fails both the binding and the code
+                # system). Once a fix has written there, a second error on it
+                # describes the old value: dispatching it would pay for a
+                # second LLM call against a value that may already be right.
+                # Validation after the batch reports it again if it remains.
+                if any(_within(error.location, path) for path in touched):
+                    continue
+                action = self._invoke_chain(chain, resource, error)
+                actions.append(action)
+                if action.risk != "refused":
+                    touched.add(action.written_path)
 
             # Strategies only change the resource when they do not refuse,
             # so a batch that wrote nothing leaves `errors` accurate and
@@ -289,7 +291,6 @@ class Repairer:
         chain: list[str],
         resource: dict[str, Any],
         error: ValidationError,
-        budget: _LLMBudget,
     ) -> RepairAction:
         """Try each strategy in `chain` until one does not refuse.
 
@@ -301,7 +302,7 @@ class Repairer:
         """
         last_action: RepairAction | None = None
         for strategy_id in chain:
-            action = self._invoke_strategy(strategy_id, resource, error, budget)
+            action = self._invoke_strategy(strategy_id, resource, error)
             if action.risk != "refused":
                 return action
             last_action = action
@@ -316,9 +317,8 @@ class Repairer:
         strategy_id: str,
         resource: dict[str, Any],
         error: ValidationError,
-        budget: _LLMBudget,
     ) -> RepairAction:
-        """Look up and run a single strategy, enforcing the guard and the LLM budget."""
+        """Look up and run a single strategy, enforcing the guard and the LLM call limit."""
         strategy = self._registry.get(strategy_id)
 
         def refuse(reason: str) -> RepairAction:
@@ -329,10 +329,13 @@ class Repairer:
         if not self._guard.is_allowed(strategy.permission):
             return refuse(f"hallucination guard denies permission {strategy.permission!r}")
 
-        if _is_llm(strategy_id):
-            if budget.calls_left <= 0:
-                return refuse("the LLM call limit for this resource is used up")
-            budget.calls_left -= 1
+        # The limit is charged where a request is sent (`call_with_retry`),
+        # so a strategy that refuses without calling costs nothing. Once it
+        # is spent, skip LLM strategies here too, which also covers custom
+        # ones that call their provider some other way.
+        ledger = current_ledger()
+        if _is_llm(strategy_id) and ledger is not None and ledger.spent:
+            return refuse("the LLM call limit for this resource is used up")
 
         return strategy.apply(resource, error)
 
@@ -416,6 +419,11 @@ _UNSAFE_IN_FILENAME = re.compile(r"[^A-Za-z0-9.-]")
 
 def _file_safe(value: str) -> str:
     return _UNSAFE_IN_FILENAME.sub("_", value)[:64]
+
+
+def _within(location: str, written: str) -> bool:
+    """True if `location` is the path `written` or lies inside it."""
+    return location == written or location.startswith((f"{written}.", f"{written}["))
 
 
 def _is_llm(strategy_id: str) -> bool:

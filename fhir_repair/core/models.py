@@ -94,6 +94,10 @@ class RepairResult:
     unresolved: list[ValidationError]
     duration_ms: int
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Every LLM provider attempt made during the repair, in order: failed
+    # ones, retries, and calls whose action a later step replaced. The audit
+    # log keeps only the actions that survive, so cost is counted from here.
+    llm_calls: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
