@@ -114,6 +114,21 @@ class HapiRestValidator:
             time.sleep(self._backoff_s * 2**attempt)
             attempt += 1
 
+    def server_version(self) -> str | None:
+        """The server's name and version from its CapabilityStatement, or None.
+
+        Recorded with benchmark runs so a result names the validator that
+        produced it rather than the version a config file claims.
+        """
+        try:
+            response = self._client.get("/metadata")
+            response.raise_for_status()
+            software = response.json().get("software") or {}
+        except (httpx.HTTPError, ValueError):
+            return None
+        name, version = software.get("name"), software.get("version")
+        return " ".join(str(part) for part in (name, version) if part) or None
+
     def close(self) -> None:
         if self._owns_client:
             self._client.close()

@@ -216,3 +216,23 @@ def test_a_client_error_is_not_retried(no_sleep):
     finally:
         validator.close()
     assert route.call_count == 1
+
+
+@respx.mock
+def test_server_version_reads_the_capability_statement():
+    respx.get("http://example/fhir/metadata").mock(
+        return_value=httpx.Response(
+            200, json={"software": {"name": "HAPI FHIR Server", "version": "7.4.0"}}
+        )
+    )
+    validator = HapiRestValidator(base_url="http://example/fhir")
+
+    assert validator.server_version() == "HAPI FHIR Server 7.4.0"
+
+
+@respx.mock
+def test_server_version_is_none_when_the_server_does_not_say():
+    respx.get("http://example/fhir/metadata").mock(return_value=httpx.Response(503))
+    validator = HapiRestValidator(base_url="http://example/fhir")
+
+    assert validator.server_version() is None
