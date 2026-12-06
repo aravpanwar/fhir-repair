@@ -96,9 +96,10 @@ class LimitsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # `max_attempts` bounds the validate-fix-revalidate loop.
-    # `max_llm_calls_per_resource` bounds how many times an LLM strategy is
-    # invoked for one resource; once it is spent, further LLM strategies
-    # refuse. Neither replaces spending limits at the LLM provider.
+    # `max_llm_calls_per_resource` bounds the requests sent to the LLM
+    # provider for one resource (a retried request counts once); once it is
+    # spent, further LLM strategies refuse. Neither replaces spending limits
+    # at the LLM provider.
     max_llm_calls_per_resource: int = 5
     max_attempts: int = 5
 

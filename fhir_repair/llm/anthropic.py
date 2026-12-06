@@ -144,6 +144,7 @@ class AnthropicProvider:
             latency_ms=latency_ms,
             model=getattr(response, "model", None) or self._model,
             provider="anthropic",
+            finish_reason=getattr(response, "stop_reason", None) or "",
         )
 
     def supports_caching(self) -> bool:

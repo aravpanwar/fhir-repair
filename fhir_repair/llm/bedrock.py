@@ -141,6 +141,7 @@ class BedrockProvider:
             latency_ms=latency_ms,
             model=self._model,
             provider="bedrock",
+            finish_reason=str(response.get("stopReason", "")),
         )
 
     def supports_caching(self) -> bool:

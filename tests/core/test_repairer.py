@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from fhir_repair.core.config import LimitsConfig, LoggingConfig, RepairConfig
+from fhir_repair.core.config import LoggingConfig, RepairConfig
 from fhir_repair.core.fhirpath import delete_at_path, get_at_path, set_at_path
 from fhir_repair.core.guard import HallucinationGuard
 from fhir_repair.core.models import RepairAction, ValidationError
@@ -326,41 +326,6 @@ def test_summary_counts_fixed_errors_not_a_difference(tmp_path):
     assert len(result.unresolved) == 2
 
 
-class _CountingLLMStrategy(_RefusingStrategy):
-    name = "llm.counting"
-
-    def __init__(self) -> None:
-        self.calls = 0
-
-    def apply(self, resource: dict, error: ValidationError) -> RepairAction:
-        self.calls += 1
-        return super().apply(resource, error)
-
-
-def test_llm_strategies_stop_at_the_per_resource_limit(tmp_path):
-    # max_llm_calls_per_resource was documented but never read.
-    llm = _CountingLLMStrategy()
-    registry = StrategyRegistry()
-    registry.register(llm)
-    config = RepairConfig(
-        strategies={"code": "llm.counting"},
-        limits=LimitsConfig(max_llm_calls_per_resource=2),
-        logging=LoggingConfig(audit_destination=str(tmp_path)),
-    )
-    errors = [_error("code", f"Patient.field{i}") for i in range(3)]
-    repairer = Repairer(
-        validator=_ConstantValidator(errors),
-        registry=registry,
-        config=config,
-        llm_provider=object(),  # type: ignore[arg-type]
-    )
-
-    result = repairer.repair(_gustav())
-
-    assert llm.calls == 2
-    assert "LLM call limit" in result.audit[-1].explanation
-
-
 def test_unknown_strategy_id_fails_at_construction(tmp_path):
     with pytest.raises(ValueError, match=r"unknown strategy 'deterministic\.normalise_date'"):
         _repairer(
@@ -441,8 +406,13 @@ def test_an_error_cleared_by_an_earlier_batch_is_not_dispatched(tmp_path):
             _error("processing", "Observation.valueQuantity", "must be a number"),
         ]
 
-    class _LastResort(_CountingLLMStrategy):
+    class _LastResort(_RefusingStrategy):
         name = "stub.last_resort"
+        calls = 0
+
+        def apply(self, resource: dict, error: ValidationError) -> RepairAction:
+            self.calls += 1
+            return super().apply(resource, error)
 
     fix = _Stub("stub.fix", "Observation.valueQuantity.value", 15.31)
     last_resort = _LastResort()

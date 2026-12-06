@@ -34,6 +34,7 @@ from fhir_repair.core.models import (
     ValidationError,
 )
 from fhir_repair.llm.base import Completion, LLMProvider
+from fhir_repair.llm.calls import CallLimitReached, charge_request, record_attempt
 from fhir_repair.strategies.base import refused
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,7 @@ class LLMStrategy:
         backoff_max_s: float = 30.0,
         request_options: dict[str, Any] | None = None,
         scalar_only: bool = False,
+        allow_create: bool = False,
     ) -> None:
         self.name = name
         self.version = version
@@ -97,6 +99,10 @@ class LLMStrategy:
         # writing that value over a whole element when the validator reports
         # the error one level up.
         self._scalar_only = scalar_only
+        # Whether the strategy may write where nothing is, which creates the
+        # element. The Repairer sets it from the guard's
+        # `allow_add_missing_required_field`.
+        self._allow_create = allow_create
 
     def apply(
         self,
@@ -104,6 +110,26 @@ class LLMStrategy:
         error: ValidationError,
     ) -> RepairAction:
         before = get_at_path(resource, error.location)
+
+        # Both checks come before the call, which would be paid for and then
+        # thrown away.
+        if before is resource:
+            # Reported against the whole resource (a missing required
+            # element, say), so there is no field to write the answer to.
+            return self._refuse(
+                error, None, f"error location {error.location!r} is the whole resource"
+            )
+        if before is None and not self._allow_create:
+            # Nothing is there, so any value would be invented from context:
+            # the input does not say what a missing element held.
+            return self._refuse(
+                error,
+                None,
+                (
+                    f"nothing at {error.location!r}; writing a value there needs "
+                    "allow_add_missing_required_field"
+                ),
+            )
 
         if self._scalar_only and isinstance(before, dict | list):
             # The validator sometimes reports a code problem against the
@@ -144,7 +170,10 @@ class LLMStrategy:
                 backoff_base_s=self._backoff_base_s,
                 backoff_max_s=self._backoff_max_s,
                 options=self._request_options,
+                strategy=self.name,
             )
+        except CallLimitReached as exc:
+            return self._refuse(error, before, str(exc))
         except Exception as exc:
             return self._refuse(error, before, f"LLM call failed: {exc}")
 
@@ -218,6 +247,7 @@ def call_with_retry(
     backoff_base_s: float,
     backoff_max_s: float,
     options: Mapping[str, Any] | None = None,
+    strategy: str = "",
 ) -> Completion:
     """Call the provider, retrying transient failures with backoff.
 
@@ -225,13 +255,26 @@ def call_with_retry(
     retrying cannot fix. The completion's `latency_ms` is the successful
     attempt alone, so it stays comparable between runs that did and did not
     need a retry.
+
+    Inside a repair, the request is charged against the resource's call
+    limit first (raising `CallLimitReached` when it is spent), and every
+    attempt, failed ones included, is added to the repair's call record.
     """
+    charge_request()
     attempt = 0
     while True:
         start = time.perf_counter()
         try:
             completion = provider.complete(segments, **(options or {}))
         except Exception as exc:
+            record_attempt(
+                {
+                    "strategy": strategy,
+                    "ok": False,
+                    "error": f"{type(exc).__name__}: {exc}"[:300],
+                    "latency_ms": int((time.perf_counter() - start) * 1000),
+                }
+            )
             if attempt >= max_retries or not _is_transient(exc):
                 raise
             # Exponential backoff with jitter: base * 2^attempt, capped at
@@ -249,6 +292,18 @@ def call_with_retry(
             attempt += 1
         else:
             completion.latency_ms = int((time.perf_counter() - start) * 1000)
+            record_attempt(
+                {
+                    "strategy": strategy,
+                    "ok": True,
+                    "model": completion.model,
+                    "input_tokens": completion.input_tokens,
+                    "output_tokens": completion.output_tokens,
+                    "cached_tokens": completion.cached_tokens,
+                    "finish_reason": completion.finish_reason,
+                    "latency_ms": completion.latency_ms,
+                }
+            )
             return completion
 
 
@@ -287,6 +342,7 @@ def llm_provenance(completion: Completion, prompt_version: str, prompt: str) -> 
         "output_tokens": completion.output_tokens,
         "cached_tokens": completion.cached_tokens,
         "latency_ms": completion.latency_ms,
+        "finish_reason": completion.finish_reason,
     }
 
 
@@ -322,6 +378,7 @@ def register_default_llm_strategies(
     backoff_base_s: float = 1.0,
     backoff_max_s: float = 30.0,
     request_options: dict[str, Any] | None = None,
+    allow_create: bool = False,
 ) -> None:
     """Register the built-in LLM strategies on `registry`.
 
@@ -339,7 +396,9 @@ def register_default_llm_strategies(
     The terminology and generic strategies require
     `allow_bind_required_valueset`; the invariant strategy requires
     `allow_change_existing_clinical_value`, which is denied by default.
-    Adjust the config's permissions to enable or disable.
+    Adjust the config's permissions to enable or disable. The two value
+    strategies write where nothing is only with `allow_create`, which the
+    Repairer sets from `allow_add_missing_required_field`.
     """
     # Imported here rather than at module scope to keep the import graph
     # between the runner and the individual strategies one-directional.
@@ -359,6 +418,7 @@ def register_default_llm_strategies(
             backoff_max_s=backoff_max_s,
             request_options=request_options,
             scalar_only=True,
+            allow_create=allow_create,
         )
     )
     # Not an LLMStrategy: an invariant failure is reported against the
@@ -387,5 +447,6 @@ def register_default_llm_strategies(
             backoff_base_s=backoff_base_s,
             backoff_max_s=backoff_max_s,
             request_options=request_options,
+            allow_create=allow_create,
         )
     )
