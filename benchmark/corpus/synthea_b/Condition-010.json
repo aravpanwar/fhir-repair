@@ -1,0 +1,39 @@
+{
+  "resourceType": "Condition",
+  "id": "145ff85c-af40-e90e-c72d-109b3e8b04cc",
+  "clinicalStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+        "code": "resolved"
+      }
+    ]
+  },
+  "verificationStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+        "code": "confirmed"
+      }
+    ]
+  },
+  "code": {
+    "coding": [
+      {
+        "system": "http://snomed.info/sct",
+        "code": "72892002",
+        "display": "Normal pregnancy"
+      }
+    ],
+    "text": "Normal pregnancy"
+  },
+  "subject": {
+    "reference": "Patient/2add8cb0-9ec4-15de-4e5b-e812509a5068"
+  },
+  "encounter": {
+    "reference": "Encounter/93010662-66b2-90dd-d58b-43290befc31a"
+  },
+  "onsetDateTime": "2020-07-11T18:04:02+00:00",
+  "abatementDateTime": "2020-09-23T18:04:02+00:00",
+  "recordedDate": "2020-07-11T18:04:02+00:00"
+}

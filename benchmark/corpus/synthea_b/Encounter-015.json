@@ -1,0 +1,68 @@
+{
+  "resourceType": "Encounter",
+  "id": "8b68fdd1-76d4-c428-21d5-0dff16934da2",
+  "status": "finished",
+  "class": {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+    "code": "AMB"
+  },
+  "type": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "185347001",
+          "display": "Encounter for problem"
+        }
+      ],
+      "text": "Encounter for problem"
+    }
+  ],
+  "subject": {
+    "reference": "Patient/aff5855f-d411-2f08-57b6-025559937742",
+    "display": "Chadwick722 Laurence43 Schmidt332"
+  },
+  "participant": [
+    {
+      "type": [
+        {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+              "code": "PPRF",
+              "display": "primary performer"
+            }
+          ],
+          "text": "primary performer"
+        }
+      ],
+      "period": {
+        "start": "2019-10-30T00:59:15+00:00",
+        "end": "2019-10-30T01:21:33+00:00"
+      },
+      "individual": {
+        "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999992792",
+        "display": "Dr. Omer483 Koepp521"
+      }
+    }
+  ],
+  "period": {
+    "start": "2019-10-30T00:59:15+00:00",
+    "end": "2019-10-30T01:21:33+00:00"
+  },
+  "reasonCode": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "419199007",
+          "display": "Allergy to substance (finding)"
+        }
+      ]
+    }
+  ],
+  "serviceProvider": {
+    "reference": "Organization?identifier=https://github.com/synthetichealth/synthea|18061fd5-fda8-3e2d-87f0-0f3c87211bcc",
+    "display": "CAMBRIDGE PUBLIC HEALTH COMMISSION"
+  }
+}

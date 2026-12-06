@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "9af35443-482f-c720-0e12-eb263b9e8042",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "vital-signs",
+          "display": "Vital signs"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "8867-4",
+        "display": "Heart rate"
+      }
+    ],
+    "text": "Heart rate"
+  },
+  "subject": {
+    "reference": "Patient/2a76c0e3-1e73-2109-3d5e-8a8871fe35d7"
+  },
+  "encounter": {
+    "reference": "Encounter/1bb04796-24ea-4381-62ac-941aba234c81"
+  },
+  "effectiveDateTime": "2022-01-26T03:15:40+00:00",
+  "issued": "2022-01-26T03:15:40.667+00:00",
+  "valueQuantity": {
+    "value": 97,
+    "unit": "/min",
+    "system": "http://unitsofmeasure.org",
+    "code": "/min"
+  }
+}

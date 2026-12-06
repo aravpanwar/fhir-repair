@@ -1,0 +1,27 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "8e484a3f-638e-4fdb-0f0c-f144ae7b617d",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "748962",
+        "display": "Camila 28 Day Pack"
+      }
+    ],
+    "text": "Camila 28 Day Pack"
+  },
+  "subject": {
+    "reference": "Patient/53c89079-86ea-04fa-d6c0-cfbb3adc2730"
+  },
+  "encounter": {
+    "reference": "Encounter/beeffde5-b6bf-09bb-6597-d3f63694c071"
+  },
+  "authoredOn": "2020-08-04T02:54:49+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999990499",
+    "display": "Dr. Antonette454 Tromp100"
+  }
+}

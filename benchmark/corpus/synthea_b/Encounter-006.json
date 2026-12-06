@@ -1,0 +1,68 @@
+{
+  "resourceType": "Encounter",
+  "id": "9d808ce6-f8a0-424e-8524-f8e7425030cf",
+  "status": "finished",
+  "class": {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+    "code": "AMB"
+  },
+  "type": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "185345009",
+          "display": "Encounter for symptom"
+        }
+      ],
+      "text": "Encounter for symptom"
+    }
+  ],
+  "subject": {
+    "reference": "Patient/28d7b56c-6056-d0a2-2991-39d6e917216c",
+    "display": "Ms. Angela104 Bella510 Funk324"
+  },
+  "participant": [
+    {
+      "type": [
+        {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+              "code": "PPRF",
+              "display": "primary performer"
+            }
+          ],
+          "text": "primary performer"
+        }
+      ],
+      "period": {
+        "start": "2012-02-17T07:00:24+00:00",
+        "end": "2012-02-17T07:15:24+00:00"
+      },
+      "individual": {
+        "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999992198",
+        "display": "Dr. Randy380 Bergstrom287"
+      }
+    }
+  ],
+  "period": {
+    "start": "2012-02-17T07:00:24+00:00",
+    "end": "2012-02-17T07:15:24+00:00"
+  },
+  "reasonCode": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "195662009",
+          "display": "Acute viral pharyngitis (disorder)"
+        }
+      ]
+    }
+  ],
+  "serviceProvider": {
+    "reference": "Organization?identifier=https://github.com/synthetichealth/synthea|497f39dd-280e-3d58-af5b-c5e3a3a09b10",
+    "display": "CAPE COD HOSPITAL INC"
+  }
+}

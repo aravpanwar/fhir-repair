@@ -1,0 +1,44 @@
+{
+  "resourceType": "Observation",
+  "id": "cc8a1a76-d208-b8d4-709e-2a69eecb4405",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "social-history",
+          "display": "Social history"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "72166-2",
+        "display": "Tobacco smoking status"
+      }
+    ],
+    "text": "Tobacco smoking status"
+  },
+  "subject": {
+    "reference": "Patient/3a46995f-0d6d-db33-42b9-1582414dffef"
+  },
+  "encounter": {
+    "reference": "Encounter/e4861dad-cf14-7243-86a2-8cd0b6431df3"
+  },
+  "effectiveDateTime": "2026-10-05T13:37:47+00:00",
+  "issued": "2026-10-05T13:37:47.692+00:00",
+  "valueCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://snomed.info/sct",
+        "code": "266919005",
+        "display": "Never smoked tobacco (finding)"
+      }
+    ],
+    "text": "Never smoked tobacco (finding)"
+  }
+}

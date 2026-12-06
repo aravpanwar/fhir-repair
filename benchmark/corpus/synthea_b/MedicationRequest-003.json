@@ -1,0 +1,33 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "29bb88b6-3fc8-2580-e780-3fede8591fc2",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "1535362",
+        "display": "sodium fluoride 0.0272 MG/MG Oral Gel"
+      }
+    ],
+    "text": "sodium fluoride 0.0272 MG/MG Oral Gel"
+  },
+  "subject": {
+    "reference": "Patient/3a46995f-0d6d-db33-42b9-1582414dffef"
+  },
+  "encounter": {
+    "reference": "Encounter/5c2a1d63-2bb0-a05d-0218-2ad2730ababb"
+  },
+  "authoredOn": "2025-10-06T16:18:22+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999993097",
+    "display": "Dr. David908 Mueller846"
+  },
+  "reasonReference": [
+    {
+      "reference": "Condition/7654fcce-526f-b10b-1a66-c55664ba60f7",
+      "display": "Gingivitis (disorder)"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "dcb3243f-3e42-dddb-3e4e-3b0916e3c345",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "survey",
+          "display": "Survey"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "82667-7",
+        "display": "Total score [DAST-10]"
+      }
+    ],
+    "text": "Total score [DAST-10]"
+  },
+  "subject": {
+    "reference": "Patient/ed95baea-6b99-fbd8-5dde-6b6402221cfb"
+  },
+  "encounter": {
+    "reference": "Encounter/d360c6e1-87b2-8d80-b793-95719e51bf56"
+  },
+  "effectiveDateTime": "2019-09-05T23:23:02+00:00",
+  "issued": "2019-09-05T23:23:02.371+00:00",
+  "valueQuantity": {
+    "value": 2,
+    "unit": "{score}",
+    "system": "http://unitsofmeasure.org",
+    "code": "{score}"
+  }
+}

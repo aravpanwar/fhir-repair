@@ -1,0 +1,34 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "052a9d2d-c2da-764b-b7af-69b92502361e",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "313782",
+        "display": "Acetaminophen 325 MG Oral Tablet"
+      }
+    ],
+    "text": "Acetaminophen 325 MG Oral Tablet"
+  },
+  "subject": {
+    "reference": "Patient/98b29475-c028-0a58-e08f-0cd93982a198"
+  },
+  "encounter": {
+    "reference": "Encounter/952cb6dd-6325-50b8-9489-d3415c10e2e6"
+  },
+  "authoredOn": "2020-02-13T11:04:15+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999881292",
+    "display": "Dr. Trey250 Satterfield305"
+  },
+  "dosageInstruction": [
+    {
+      "sequence": 1,
+      "text": "Take as needed.",
+      "asNeededBoolean": true
+    }
+  ]
+}

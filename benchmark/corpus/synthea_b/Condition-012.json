@@ -1,0 +1,38 @@
+{
+  "resourceType": "Condition",
+  "id": "81dc27c4-924a-c678-4519-03e02279f7c5",
+  "clinicalStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+        "code": "active"
+      }
+    ]
+  },
+  "verificationStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+        "code": "confirmed"
+      }
+    ]
+  },
+  "code": {
+    "coding": [
+      {
+        "system": "http://snomed.info/sct",
+        "code": "428251008",
+        "display": "History of appendectomy"
+      }
+    ],
+    "text": "History of appendectomy"
+  },
+  "subject": {
+    "reference": "Patient/53c89079-86ea-04fa-d6c0-cfbb3adc2730"
+  },
+  "encounter": {
+    "reference": "Encounter/09d1c683-7b2d-e5e9-59da-468f266762d8"
+  },
+  "onsetDateTime": "1990-02-16T02:32:28+00:00",
+  "recordedDate": "1990-02-16T02:32:28+00:00"
+}

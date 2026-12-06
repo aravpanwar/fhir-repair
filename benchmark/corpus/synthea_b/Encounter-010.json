@@ -1,0 +1,68 @@
+{
+  "resourceType": "Encounter",
+  "id": "e79cc316-c178-66ff-274d-487ebf8c1771",
+  "status": "finished",
+  "class": {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+    "code": "AMB"
+  },
+  "type": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "424619006",
+          "display": "Prenatal visit"
+        }
+      ],
+      "text": "Prenatal visit"
+    }
+  ],
+  "subject": {
+    "reference": "Patient/2add8cb0-9ec4-15de-4e5b-e812509a5068",
+    "display": "Mrs. Barbara209 Leonor133 Ter\u00e1n294"
+  },
+  "participant": [
+    {
+      "type": [
+        {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+              "code": "PPRF",
+              "display": "primary performer"
+            }
+          ],
+          "text": "primary performer"
+        }
+      ],
+      "period": {
+        "start": "2020-08-08T18:04:02+00:00",
+        "end": "2020-08-08T18:19:02+00:00"
+      },
+      "individual": {
+        "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999992495",
+        "display": "Dr. Kristina583 Bashirian201"
+      }
+    }
+  ],
+  "period": {
+    "start": "2020-08-08T18:04:02+00:00",
+    "end": "2020-08-08T18:19:02+00:00"
+  },
+  "reasonCode": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "72892002",
+          "display": "Normal pregnancy"
+        }
+      ]
+    }
+  ],
+  "serviceProvider": {
+    "reference": "Organization?identifier=https://github.com/synthetichealth/synthea|20df65a4-7567-3066-b680-0f71b0c31d38",
+    "display": "HENRY HEYWOOD MEMORIAL HOSPITAL"
+  }
+}

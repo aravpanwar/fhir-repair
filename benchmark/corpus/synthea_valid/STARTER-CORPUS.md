@@ -13,11 +13,11 @@ on a small fixture without first installing Java and Synthea. It is
 | Item | Where it lives |
 |---|---|
 | Starter corpus (this directory) | committed to git, 6 resources, used for smoke-testing the harness |
-| Full Synthea-generated corpus | committed to git at [../synthea_full/](../synthea_full/), 100 resources, used for the benchmark and leaderboard |
-| Wild sample corpus (planned for v0.2) | per `wild_sample.SCREENING.md`, used for the empirical study only |
+| Corpus B | committed to git at [../synthea_b/](../synthea_b/), 100 resources from 21 patients, used for new benchmark runs |
+| Corpus A | committed to git at [../synthea_full/](../synthea_full/), 100 resources, used for the 0.2.0 results |
 
-The full corpus is now committed, so it no longer replaces this directory.
-This one stays because it is the fixture that needs no Java.
+The Synthea corpora do not replace this directory. It stays because it is
+the fixture that needs no Java.
 
 ## Why hand-curated and not Synthea
 

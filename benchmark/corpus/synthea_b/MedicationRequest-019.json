@@ -1,0 +1,33 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "18b196ee-c151-e506-d2ca-2ce323f324ba",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "562251",
+        "display": "Amoxicillin 250 MG / Clavulanate 125 MG Oral Tablet"
+      }
+    ],
+    "text": "Amoxicillin 250 MG / Clavulanate 125 MG Oral Tablet"
+  },
+  "subject": {
+    "reference": "Patient/ed95baea-6b99-fbd8-5dde-6b6402221cfb"
+  },
+  "encounter": {
+    "reference": "Encounter/d34702d6-ed7b-4bc9-10c8-a9ab39f5ae8e"
+  },
+  "authoredOn": "2023-11-03T10:25:59+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999987198",
+    "display": "Dr. Leopoldo762 Keebler762"
+  },
+  "reasonReference": [
+    {
+      "reference": "Condition/df4af707-6112-454e-894a-a61104c925ff",
+      "display": "Viral sinusitis (disorder)"
+    }
+  ]
+}

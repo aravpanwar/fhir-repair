@@ -1,0 +1,62 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "accee159-abc7-28e1-d416-e1a7720f8c4d",
+  "status": "stopped",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "314076",
+        "display": "lisinopril 10 MG Oral Tablet"
+      }
+    ],
+    "text": "lisinopril 10 MG Oral Tablet"
+  },
+  "subject": {
+    "reference": "Patient/b5ee241c-8d9f-67a4-437a-5665fb026da3"
+  },
+  "encounter": {
+    "reference": "Encounter/10eac12c-623b-1597-175c-647989594912"
+  },
+  "authoredOn": "2016-06-05T02:05:51+00:00",
+  "requester": {
+    "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999941690",
+    "display": "Dr. Shawn523 Padberg411"
+  },
+  "reasonReference": [
+    {
+      "reference": "Condition/20f4f741-a8ac-0392-4d8a-59b0a5b32a60",
+      "display": "Essential hypertension (disorder)"
+    }
+  ],
+  "dosageInstruction": [
+    {
+      "sequence": 1,
+      "timing": {
+        "repeat": {
+          "frequency": 1,
+          "period": 1.0,
+          "periodUnit": "d"
+        }
+      },
+      "asNeededBoolean": false,
+      "doseAndRate": [
+        {
+          "type": {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/dose-rate-type",
+                "code": "ordered",
+                "display": "Ordered"
+              }
+            ]
+          },
+          "doseQuantity": {
+            "value": 1.0
+          }
+        }
+      ]
+    }
+  ]
+}

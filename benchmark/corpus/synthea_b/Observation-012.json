@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "c7c213c5-4670-9871-3d16-d5b52e25b06c",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "laboratory",
+          "display": "Laboratory"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "38483-4",
+        "display": "Creatinine [Mass/volume] in Blood"
+      }
+    ],
+    "text": "Creatinine [Mass/volume] in Blood"
+  },
+  "subject": {
+    "reference": "Patient/53c89079-86ea-04fa-d6c0-cfbb3adc2730"
+  },
+  "encounter": {
+    "reference": "Encounter/3f106384-15c2-b1d9-c9aa-0bbeeff861db"
+  },
+  "effectiveDateTime": "2022-12-09T02:32:28+00:00",
+  "issued": "2022-12-09T02:32:28.424+00:00",
+  "valueQuantity": {
+    "value": 1.47,
+    "unit": "mg/dL",
+    "system": "http://unitsofmeasure.org",
+    "code": "mg/dL"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "e5754927-2d8e-0a5d-adc5-e7c55633ad0c",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "vital-signs",
+          "display": "Vital signs"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "39156-5",
+        "display": "Body mass index (BMI) [Ratio]"
+      }
+    ],
+    "text": "Body mass index (BMI) [Ratio]"
+  },
+  "subject": {
+    "reference": "Patient/d172514a-6703-7f8e-b76d-a9ddc6e49a5b"
+  },
+  "encounter": {
+    "reference": "Encounter/01f0f009-7ac3-efe6-6873-c670c7aa7d80"
+  },
+  "effectiveDateTime": "2020-08-23T08:11:30+00:00",
+  "issued": "2020-08-23T08:11:30.389+00:00",
+  "valueQuantity": {
+    "value": 23.25,
+    "unit": "kg/m2",
+    "system": "http://unitsofmeasure.org",
+    "code": "kg/m2"
+  }
+}

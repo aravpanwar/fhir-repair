@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "be1cc438-c71b-b7d1-1fbd-d67a1b0fe145",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "vital-signs",
+          "display": "Vital signs"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "77606-2",
+        "display": "Weight-for-length Per age and sex"
+      }
+    ],
+    "text": "Weight-for-length Per age and sex"
+  },
+  "subject": {
+    "reference": "Patient/aff5855f-d411-2f08-57b6-025559937742"
+  },
+  "encounter": {
+    "reference": "Encounter/d07b0854-4a64-63bd-cc41-3e85aa5214d1"
+  },
+  "effectiveDateTime": "2020-04-12T22:59:15+00:00",
+  "issued": "2020-04-12T22:59:15.365+00:00",
+  "valueQuantity": {
+    "value": 95.528,
+    "unit": "%",
+    "system": "http://unitsofmeasure.org",
+    "code": "%"
+  }
+}

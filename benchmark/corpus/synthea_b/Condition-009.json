@@ -1,0 +1,39 @@
+{
+  "resourceType": "Condition",
+  "id": "0e56f3cf-fc31-82df-3217-faee7836bd1a",
+  "clinicalStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+        "code": "resolved"
+      }
+    ]
+  },
+  "verificationStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+        "code": "confirmed"
+      }
+    ]
+  },
+  "code": {
+    "coding": [
+      {
+        "system": "http://snomed.info/sct",
+        "code": "66383009",
+        "display": "Gingivitis (disorder)"
+      }
+    ],
+    "text": "Gingivitis (disorder)"
+  },
+  "subject": {
+    "reference": "Patient/99249ff1-59a9-dc6e-c152-4ca393cd57c5"
+  },
+  "encounter": {
+    "reference": "Encounter/02faf453-051b-6b4e-b69c-de45122e388d"
+  },
+  "onsetDateTime": "2026-03-04T10:36:16+00:00",
+  "abatementDateTime": "2026-03-18T14:08:17+00:00",
+  "recordedDate": "2026-03-04T10:36:16+00:00"
+}

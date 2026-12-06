@@ -1,0 +1,38 @@
+{
+  "resourceType": "Condition",
+  "id": "088dc16a-1243-1d30-0b65-9cecd1c736c5",
+  "clinicalStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+        "code": "active"
+      }
+    ]
+  },
+  "verificationStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+        "code": "confirmed"
+      }
+    ]
+  },
+  "code": {
+    "coding": [
+      {
+        "system": "http://snomed.info/sct",
+        "code": "237602007",
+        "display": "Metabolic syndrome X (disorder)"
+      }
+    ],
+    "text": "Metabolic syndrome X (disorder)"
+  },
+  "subject": {
+    "reference": "Patient/6053841c-219d-71ea-795d-71672559b3dd"
+  },
+  "encounter": {
+    "reference": "Encounter/b199e4b0-c423-7062-36d3-6e05108d542e"
+  },
+  "onsetDateTime": "2009-05-13T08:43:38+00:00",
+  "recordedDate": "2009-05-13T08:43:38+00:00"
+}

@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "56224d1b-7705-de09-f1b4-1e050f1eb4c2",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "laboratory",
+          "display": "Laboratory"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "5797-6",
+        "display": "Ketones [Mass/volume] in Urine by Test strip"
+      }
+    ],
+    "text": "Ketones [Mass/volume] in Urine by Test strip"
+  },
+  "subject": {
+    "reference": "Patient/6c434506-fb4b-3e3f-c19d-553dec3b6c17"
+  },
+  "encounter": {
+    "reference": "Encounter/7e2bd35e-55ef-befb-26dc-4cde58959888"
+  },
+  "effectiveDateTime": "2025-08-24T22:34:07+00:00",
+  "issued": "2025-08-24T22:34:07.684+00:00",
+  "valueQuantity": {
+    "value": 19.865,
+    "unit": "mg/dL",
+    "system": "http://unitsofmeasure.org",
+    "code": "mg/dL"
+  }
+}

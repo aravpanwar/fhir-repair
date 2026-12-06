@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "bb02e951-74d4-b986-0acb-06441890d2c8",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "laboratory",
+          "display": "Laboratory"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "2947-0",
+        "display": "Sodium [Moles/volume] in Blood"
+      }
+    ],
+    "text": "Sodium [Moles/volume] in Blood"
+  },
+  "subject": {
+    "reference": "Patient/b5ee241c-8d9f-67a4-437a-5665fb026da3"
+  },
+  "encounter": {
+    "reference": "Encounter/86f0235b-0c1a-b092-43ab-e0854d4759e2"
+  },
+  "effectiveDateTime": "2017-06-11T02:05:51+00:00",
+  "issued": "2017-06-11T02:05:51.299+00:00",
+  "valueQuantity": {
+    "value": 143.18,
+    "unit": "mmol/L",
+    "system": "http://unitsofmeasure.org",
+    "code": "mmol/L"
+  }
+}

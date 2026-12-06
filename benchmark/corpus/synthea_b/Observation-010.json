@@ -1,0 +1,40 @@
+{
+  "resourceType": "Observation",
+  "id": "1eb5ccc4-8516-4fd0-27cf-d21b30a03b5d",
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "vital-signs",
+          "display": "Vital signs"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "72514-3",
+        "display": "Pain severity - 0-10 verbal numeric rating [Score] - Reported"
+      }
+    ],
+    "text": "Pain severity - 0-10 verbal numeric rating [Score] - Reported"
+  },
+  "subject": {
+    "reference": "Patient/2add8cb0-9ec4-15de-4e5b-e812509a5068"
+  },
+  "encounter": {
+    "reference": "Encounter/e3dad497-f18c-4a3c-465f-127f723e6923"
+  },
+  "effectiveDateTime": "2018-08-11T18:04:02+00:00",
+  "issued": "2018-08-11T18:04:02.017+00:00",
+  "valueQuantity": {
+    "value": 1,
+    "unit": "{score}",
+    "system": "http://unitsofmeasure.org",
+    "code": "{score}"
+  }
+}

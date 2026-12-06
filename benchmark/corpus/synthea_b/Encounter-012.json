@@ -1,0 +1,68 @@
+{
+  "resourceType": "Encounter",
+  "id": "427e52a9-1c31-67e8-bae8-8d0ea9308577",
+  "status": "finished",
+  "class": {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+    "code": "AMB"
+  },
+  "type": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "424619006",
+          "display": "Prenatal visit"
+        }
+      ],
+      "text": "Prenatal visit"
+    }
+  ],
+  "subject": {
+    "reference": "Patient/53c89079-86ea-04fa-d6c0-cfbb3adc2730",
+    "display": "Ms. Birgit199 Odilia72 Beatty507"
+  },
+  "participant": [
+    {
+      "type": [
+        {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+              "code": "PPRF",
+              "display": "primary performer"
+            }
+          ],
+          "text": "primary performer"
+        }
+      ],
+      "period": {
+        "start": "2020-04-10T02:32:28+00:00",
+        "end": "2020-04-10T02:47:28+00:00"
+      },
+      "individual": {
+        "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999990499",
+        "display": "Dr. Antonette454 Tromp100"
+      }
+    }
+  ],
+  "period": {
+    "start": "2020-04-10T02:32:28+00:00",
+    "end": "2020-04-10T02:47:28+00:00"
+  },
+  "reasonCode": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "72892002",
+          "display": "Normal pregnancy"
+        }
+      ]
+    }
+  ],
+  "serviceProvider": {
+    "reference": "Organization?identifier=https://github.com/synthetichealth/synthea|79508e39-d0b0-3613-9d54-168f6e1c3a18",
+    "display": "NASHOBA VALLEY MEDICAL CENTER"
+  }
+}

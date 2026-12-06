@@ -1,0 +1,57 @@
+{
+  "resourceType": "Encounter",
+  "id": "39f7c4ca-60b7-ac14-ef5d-e05e758753cb",
+  "status": "finished",
+  "class": {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+    "code": "AMB"
+  },
+  "type": [
+    {
+      "coding": [
+        {
+          "system": "http://snomed.info/sct",
+          "code": "702927004",
+          "display": "Urgent care clinic (environment)"
+        }
+      ],
+      "text": "Urgent care clinic (environment)"
+    }
+  ],
+  "subject": {
+    "reference": "Patient/248fde2c-aed1-e62b-491f-3b626281ef91",
+    "display": "Mr. Blake449 Modesto621 Dach178 MD"
+  },
+  "participant": [
+    {
+      "type": [
+        {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+              "code": "PPRF",
+              "display": "primary performer"
+            }
+          ],
+          "text": "primary performer"
+        }
+      ],
+      "period": {
+        "start": "2016-12-04T14:17:13+00:00",
+        "end": "2016-12-04T15:15:36+00:00"
+      },
+      "individual": {
+        "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999938498",
+        "display": "Dr. Amalia471 Escobar593"
+      }
+    }
+  ],
+  "period": {
+    "start": "2016-12-04T14:17:13+00:00",
+    "end": "2016-12-04T15:15:36+00:00"
+  },
+  "serviceProvider": {
+    "reference": "Organization?identifier=https://github.com/synthetichealth/synthea|c05d73d0-b348-32ce-9fe5-13a720950f37",
+    "display": "URGENT HELP CHELMSFORD PC"
+  }
+}

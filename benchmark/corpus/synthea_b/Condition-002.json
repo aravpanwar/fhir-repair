@@ -1,0 +1,39 @@
+{
+  "resourceType": "Condition",
+  "id": "f6c294a5-04ca-6fdc-6f07-1f99e7faea13",
+  "clinicalStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+        "code": "resolved"
+      }
+    ]
+  },
+  "verificationStatus": {
+    "coding": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+        "code": "confirmed"
+      }
+    ]
+  },
+  "code": {
+    "coding": [
+      {
+        "system": "http://snomed.info/sct",
+        "code": "314529007",
+        "display": "Medication review due (situation)"
+      }
+    ],
+    "text": "Medication review due (situation)"
+  },
+  "subject": {
+    "reference": "Patient/d172514a-6703-7f8e-b76d-a9ddc6e49a5b"
+  },
+  "encounter": {
+    "reference": "Encounter/02580319-f66e-028c-f086-4d4aa692ebbf"
+  },
+  "onsetDateTime": "2018-08-12T08:11:30+00:00",
+  "abatementDateTime": "2019-08-18T08:11:30+00:00",
+  "recordedDate": "2018-08-12T08:11:30+00:00"
+}
