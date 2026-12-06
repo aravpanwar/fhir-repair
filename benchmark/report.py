@@ -91,6 +91,15 @@ def run_cost(payload: dict[str, Any], prices: dict[str, Any]) -> float | None:
     return per_million / 1_000_000
 
 
+def off_peak(prices: dict[str, Any]) -> dict[str, Any]:
+    """The price table at DeepSeek's off-peak rate, half of peak for every field."""
+    return {
+        model: {field: rate / 2 for field, rate in fields.items()}
+        for model, fields in prices.items()
+        if isinstance(fields, dict)
+    }
+
+
 def headline_rows(
     runs: dict[str, list[dict[str, Any]]], prices: dict[str, Any]
 ) -> list[dict[str, Any]]:
@@ -437,6 +446,11 @@ def main() -> None:
     parser.add_argument("--prices", type=Path, default=DEFAULT_PRICES)
     parser.add_argument("--by-class", action="store_true")
     parser.add_argument(
+        "--off-peak",
+        action="store_true",
+        help="Price at DeepSeek's off-peak rate, half the peak prices in the table.",
+    )
+    parser.add_argument(
         "--compare",
         nargs=2,
         action="append",
@@ -447,6 +461,8 @@ def main() -> None:
     args = parser.parse_args()
 
     prices = json.loads(args.prices.read_text(encoding="utf-8"))
+    if args.off_peak:
+        prices = off_peak(prices)
     try:
         runs = load_runs(args.runs)
     except ValueError as exc:

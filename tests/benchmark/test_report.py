@@ -177,3 +177,11 @@ def test_compare_arms_differences_cases_and_resamples_patients():
     low, high = result["interval"]
     assert low <= 0.5 <= high
     assert report.compare_arms([hybrid], [_with_results("x", [_case("c0", None, True)])]) is None
+
+
+def test_off_peak_prices_are_half():
+    table = {"_source": "note", "flash": {"input": 0.30, "cached_input": 0.006, "output": 1.20}}
+
+    assert report.off_peak(table) == {
+        "flash": {"input": 0.15, "cached_input": 0.003, "output": 0.6}
+    }

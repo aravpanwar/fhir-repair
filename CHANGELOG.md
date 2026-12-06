@@ -26,6 +26,9 @@
 - Per-case `accepted_not_restored` (the validator accepts the output but it
   is not the original), `rollbacks` and `output_sha256`; summaries split
   deleted-value counts by whether the validator flagged the case.
+- `benchmark/ANALYSIS-PLAN.md`: the study's arms, cases, primary endpoint,
+  analysis and staging, written before the paid runs. `benchmark.report
+  --off-peak` prices runs at DeepSeek's off-peak rate.
 - `benchmark.report --compare FIRST SECOND`: the paired difference in
   detected ground truth between two arms, with a patient bootstrap interval
   using the same draw for both, a leave-one-patient-out range and counts of
