@@ -26,18 +26,10 @@
 - Per-case `accepted_not_restored` (the validator accepts the output but it
   is not the original), `rollbacks` and `output_sha256`; summaries split
   deleted-value counts by whether the validator flagged the case.
-- `benchmark/ANALYSIS-PLAN.md`: the study's arms, cases, primary endpoint,
-  analysis and staging, written before the paid runs. `benchmark.report
-  --off-peak` prices runs at DeepSeek's off-peak rate.
-- `benchmark.report --compare FIRST SECOND`: the paired difference in
-  detected ground truth between two arms, with a patient bootstrap interval
-  using the same draw for both, a leave-one-patient-out range and counts of
-  cases each arm won. The report also shows whether repeats produced the
-  same output, not only the same outcome.
-- `benchmark.report` adds a validator-pass column on detected cases, a 95%
-  interval for the detected ground-truth rate from a bootstrap over
-  patients, case-level agreement across repeats, cost per correct repair,
-  and defects fixed, missed and introduced.
+- `benchmark.report` adds a validator-pass column on detected cases,
+  case-level agreement across repeats (both in outcome and in the repaired
+  resource), cost per correct repair, and defects fixed, missed and
+  introduced. `--off-peak` prices runs at DeepSeek's off-peak rate.
 - `llm.options`, passed to every provider call: `max_tokens` and
   `temperature` override the adapter defaults (a null `temperature` sends
   none), and other keys go to the vendor as given, such as DeepSeek's

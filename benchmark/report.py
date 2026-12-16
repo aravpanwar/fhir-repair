@@ -3,6 +3,7 @@
 Usage:
 
     python -m benchmark.report RUN.json [RUN.json ...] [--prices PRICES.json] [--by-class]
+        [--off-peak]
 
 Runs that share a label (`benchmark.run --label`) are repeats of one arm and
 are reported together, with the spread across repeats. Repeats must have run
@@ -16,18 +17,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import random
 import statistics
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
 DEFAULT_PRICES = Path(__file__).parent / "prices.json"
-
-# Seed for the patient bootstrap (fingerprint.md), so a report is the same
-# every time it is rendered.
-BOOTSTRAP_SEED = 27373
-BOOTSTRAP_RESAMPLES = 2000
 
 
 def load_runs(paths: list[Path]) -> dict[str, list[dict[str, Any]]]:
@@ -127,7 +122,6 @@ def headline_rows(
                         for s in summaries
                     ]
                 ),
-                "detected_truth_ci": patient_interval(payloads),
                 "class_balanced_truth": _measured(summaries, "class_balanced_ground_truth_rate"),
                 "agreement": repeat_agreement(payloads),
                 "output_agreement": repeat_agreement(payloads, key="output_sha256"),
@@ -158,46 +152,6 @@ def headline_rows(
     return rows
 
 
-def patient_interval(
-    payloads: list[dict[str, Any]],
-    resamples: int = BOOTSTRAP_RESAMPLES,
-    seed: int = BOOTSTRAP_SEED,
-) -> tuple[float, float] | None:
-    """95% interval for the detected ground-truth rate, resampling patients.
-
-    Cases from one patient share a record, so they are not independent;
-    resampling cases would give an interval that is too narrow. Each case is
-    scored by its mean over repeats, patients are drawn with replacement,
-    and the rate is recomputed over their cases. None for runs recorded
-    without patient sources.
-    """
-    by_case: dict[str, list[bool]] = defaultdict(list)
-    source_of: dict[str, str] = {}
-    for payload in payloads:
-        for result in payload.get("results", []):
-            if not result.get("validator_detected", True):
-                continue
-            if not result.get("case_id") or not result.get("source"):
-                return None
-            by_case[result["case_id"]].append(bool(result["matches_ground_truth"]))
-            source_of[result["case_id"]] = result["source"]
-    if not by_case:
-        return None
-
-    by_patient: dict[str, list[float]] = defaultdict(list)
-    for case, outcomes in by_case.items():
-        by_patient[source_of[case]].append(sum(outcomes) / len(outcomes))
-    patients = [by_patient[name] for name in sorted(by_patient)]
-
-    rng = random.Random(seed)
-    rates = []
-    for _ in range(resamples):
-        drawn = [rng.choice(patients) for _ in patients]
-        rates.append(sum(sum(p) for p in drawn) / sum(len(p) for p in drawn))
-    rates.sort()
-    return rates[int(0.025 * resamples)], rates[int(0.975 * resamples) - 1]
-
-
 def repeat_agreement(
     payloads: list[dict[str, Any]], key: str = "matches_ground_truth"
 ) -> float | None:
@@ -219,86 +173,6 @@ def repeat_agreement(
     if not outcomes:
         return None
     return sum(1 for seen in outcomes.values() if len(seen) == 1) / len(outcomes)
-
-
-def compare_arms(
-    first: list[dict[str, Any]],
-    second: list[dict[str, Any]],
-    resamples: int = 10_000,
-    seed: int = BOOTSTRAP_SEED,
-) -> dict[str, Any] | None:
-    """Paired difference in detected ground truth, `first` minus `second`.
-
-    Each case's outcome is averaged over its arm's repeats and the two
-    arms are differenced case by case, over the cases detected in every
-    run of both. The interval resamples patients, with the same draw for
-    both arms, so it reflects which patients the corpus happened to hold;
-    it is conditional on these model runs. None for runs recorded without
-    case ids and patient sources.
-    """
-    scores = [_case_scores(first), _case_scores(second)]
-    if scores[0] is None or scores[1] is None:
-        return None
-    common = sorted(scores[0].keys() & scores[1].keys())
-    if not common:
-        return None
-    diffs = {case: scores[0][case][1] - scores[1][case][1] for case in common}
-    by_patient: dict[str, list[float]] = defaultdict(list)
-    for case in common:
-        by_patient[scores[0][case][0]].append(diffs[case])
-    patients = [by_patient[name] for name in sorted(by_patient)]
-
-    def weighted(groups: list[list[float]]) -> float:
-        return sum(sum(g) for g in groups) / sum(len(g) for g in groups)
-
-    rng = random.Random(seed)
-    draws = sorted(weighted([rng.choice(patients) for _ in patients]) for _ in range(resamples))
-    leave_one_out = [weighted(patients[:i] + patients[i + 1 :]) for i in range(len(patients))]
-    return {
-        "cases": len(common),
-        "patients": len(patients),
-        "difference": weighted(patients),
-        "interval": (draws[int(0.025 * resamples)], draws[int(0.975 * resamples) - 1]),
-        "leave_one_patient_out": (min(leave_one_out), max(leave_one_out)),
-        "first_better": sum(1 for d in diffs.values() if d > 0),
-        "second_better": sum(1 for d in diffs.values() if d < 0),
-        "tied": sum(1 for d in diffs.values() if d == 0),
-    }
-
-
-def _case_scores(payloads: list[dict[str, Any]]) -> dict[str, tuple[str, float]] | None:
-    """Each case detected in every run: its patient and mean exact match over runs."""
-    outcomes: dict[str, list[bool]] = defaultdict(list)
-    source_of: dict[str, str] = {}
-    undetected: set[str] = set()
-    for payload in payloads:
-        for result in payload.get("results", []):
-            if not result.get("case_id") or not result.get("source"):
-                return None
-            if not result.get("validator_detected", True):
-                undetected.add(result["case_id"])
-                continue
-            outcomes[result["case_id"]].append(bool(result["matches_ground_truth"]))
-            source_of[result["case_id"]] = result["source"]
-    return {
-        case: (source_of[case], sum(values) / len(values))
-        for case, values in outcomes.items()
-        if case not in undetected and len(values) == len(payloads)
-    }
-
-
-def render_comparison(label_a: str, label_b: str, result: dict[str, Any] | None) -> str:
-    if result is None:
-        return f"{label_a} minus {label_b}: n/a (runs lack case ids or patient sources)"
-    low, high = result["interval"]
-    loo_low, loo_high = result["leave_one_patient_out"]
-    return (
-        f"{label_a} minus {label_b}, detected ground truth, {result['cases']} cases "
-        f"from {result['patients']} patients: {result['difference']:+.1%} "
-        f"(95% CI {low:+.1%} to {high:+.1%} by patient; leaving one patient out "
-        f"{loo_low:+.1%} to {loo_high:+.1%}). {label_a} better on {result['first_better']} "
-        f"cases, {label_b} better on {result['second_better']}, tied on {result['tied']}."
-    )
 
 
 def class_rows(runs: dict[str, list[dict[str, Any]]]) -> tuple[list[str], list[list[str]]]:
@@ -327,17 +201,14 @@ def render(
         "Accuracy:",
         "",
         "| Arm | Runs | Cases | Validator pass | Pass, detected | Ground truth "
-        "| Truth, detected | 95% CI by patient | Class-balanced truth | Repeat agreement "
-        "| Same output |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Truth, detected | Class-balanced truth | Repeat agreement | Same output |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in rows:
-        ci = row["detected_truth_ci"]
         lines.append(
             f"| {row['label']} | {row['runs']} | {row['cases']} | {_fmt_spread(row['pass'])} "
             f"| {_fmt_spread(row['detected_pass'])} | {_fmt_spread(row['truth'])} "
             f"| {_fmt_spread(row['detected_truth'])} "
-            f"| {'n/a' if ci is None else f'{ci[0]:.1%} to {ci[1]:.1%}'} "
             f"| {_fmt(row['class_balanced_truth'], '.1%')} | {_fmt(row['agreement'], '.1%')} "
             f"| {_fmt(row['output_agreement'], '.1%')} |"
         )
@@ -450,14 +321,6 @@ def main() -> None:
         action="store_true",
         help="Price at DeepSeek's off-peak rate, half the peak prices in the table.",
     )
-    parser.add_argument(
-        "--compare",
-        nargs=2,
-        action="append",
-        default=[],
-        metavar=("FIRST", "SECOND"),
-        help="Paired comparison of two arms by label, FIRST minus SECOND.",
-    )
     args = parser.parse_args()
 
     prices = json.loads(args.prices.read_text(encoding="utf-8"))
@@ -468,12 +331,6 @@ def main() -> None:
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
     print(render(runs, prices, by_class=args.by_class))
-    for first, second in args.compare:
-        missing = [label for label in (first, second) if label not in runs]
-        if missing:
-            raise SystemExit(f"no runs labelled {', '.join(map(repr, missing))}")
-        print()
-        print(render_comparison(first, second, compare_arms(runs[first], runs[second])))
 
 
 if __name__ == "__main__":
