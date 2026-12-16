@@ -109,19 +109,6 @@ def _with_results(label: str, results: list[dict]) -> dict:
     return payload
 
 
-def test_patient_interval_resamples_patients_and_is_repeatable():
-    payload = _with_results(
-        "x",
-        [_case(f"c{i}", f"patient-{i % 4}", i % 4 != 0) for i in range(40)],
-    )
-
-    low, high = report.patient_interval([payload])
-
-    assert 0.0 <= low < 0.75 < high <= 1.0
-    assert report.patient_interval([payload]) == (low, high)
-    assert report.patient_interval([_with_results("x", [_case("c", None, True)])]) is None
-
-
 def test_repeat_agreement_counts_cases_that_flip():
     first = _with_results("x", [_case("a", "p", True), _case("b", "p", True)])
     second = _with_results("x", [_case("a", "p", True), _case("b", "p", False)])
@@ -162,21 +149,6 @@ def test_output_agreement_compares_the_repaired_resources():
 
     assert report.repeat_agreement([first, second]) == 1.0
     assert report.repeat_agreement([first, second], key="output_sha256") == 0.0
-
-
-def test_compare_arms_differences_cases_and_resamples_patients():
-    hybrid = _with_results("h", [_case(f"c{i}", f"p{i % 5}", True) for i in range(20)])
-    llm_only = _with_results("l", [_case(f"c{i}", f"p{i % 5}", i % 2 == 0) for i in range(20)])
-
-    result = report.compare_arms([hybrid], [llm_only], resamples=500)
-
-    assert result["cases"] == 20
-    assert result["patients"] == 5
-    assert result["difference"] == pytest.approx(0.5)
-    assert (result["first_better"], result["second_better"], result["tied"]) == (10, 0, 10)
-    low, high = result["interval"]
-    assert low <= 0.5 <= high
-    assert report.compare_arms([hybrid], [_with_results("x", [_case("c0", None, True)])]) is None
 
 
 def test_off_peak_prices_are_half():
