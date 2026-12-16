@@ -157,3 +157,18 @@ def test_off_peak_prices_are_half():
     assert report.off_peak(table) == {
         "flash": {"input": 0.15, "cached_input": 0.003, "output": 0.6}
     }
+
+
+def test_unknown_token_usage_leaves_cost_unpriced():
+    """An answer without token counts was priced at $0."""
+    payload = _payload(
+        "x",
+        1.0,
+        llm_calls=2,
+        input_tokens=100,
+        cached_tokens=0,
+        output_tokens=10,
+        llm_usage_unknown=1,
+    )
+
+    assert report.run_cost(payload, PRICES) is None

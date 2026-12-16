@@ -24,6 +24,7 @@ import argparse
 import hashlib
 import importlib.metadata
 import json
+import os
 import platform
 import random
 import re
@@ -84,21 +85,34 @@ def run_benchmark(
         # be reported as a repeat of the full run with the same label.
         label = f"{label or config.llm.model or 'run'} pilot-{sample}"
     sources = source_patients(manifests)
-    case_ids = [case_id(m) for m in manifests]
+    environment = _environment()
+    validator = HapiRestValidator(base_url=hapi_url) if hapi_url else HapiRestValidator()
+    # Everything a resumed run must share with the run it continues: the
+    # cases (by content, so the same corpus matches on any platform), the
+    # code, the config, the validator and the concurrency.
     identity = {
         "label": label,
-        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
-        "case_ids_sha256": hashlib.sha256("\n".join(case_ids).encode()).hexdigest(),
+        "cases_sha256": cases_sha256(manifests),
+        "tool_commit": environment["git_commit"],
         "config": _public_config(config),
+        "validator_server": _server_version(validator),
+        "workers": workers,
     }
 
     log_path = case_log_path(output_path)
-    done = _open_case_log(log_path, identity, resume)
+    try:
+        done, segments = _open_case_log(log_path, identity, resume)
+    except BaseException:
+        validator.close()
+        raise
     log_lock = threading.Lock()
     stop = threading.Event()
 
-    validator = HapiRestValidator(base_url=hapi_url) if hapi_url else HapiRestValidator()
     repairer = Repairer(validator=validator, config=config)
+
+    def append_log(entry: dict[str, Any]) -> None:
+        with log_lock, log_path.open("a", encoding="utf-8", newline="\n") as log:
+            log.write(_redact(json.dumps(entry)) + "\n")
 
     def run_case(manifest: dict[str, Any]) -> dict[str, Any] | None:
         cid = case_id(manifest)
@@ -119,23 +133,21 @@ def run_benchmark(
                 "result": {
                     "case_id": cid,
                     "mutation": manifest["mutation"],
-                    "error": f"{type(exc).__name__}: {exc}"[:500],
+                    "error": _redact(f"{type(exc).__name__}: {exc}")[:500],
                 }
             }
-        with log_lock, log_path.open("a", encoding="utf-8", newline="\n") as log:
-            log.write(json.dumps({"case_id": cid, **record}) + "\n")
+        append_log({"case_id": cid, **record})
         return dict(record["result"])
 
     started_at = _utc_now()
     start = time.perf_counter()
     rejection: ProviderRejected | None = None
+    rows: list[dict[str, Any] | None] = []
     try:
-        server = _server_version(validator)
         # The Repairer keeps no per-case state and its HTTP clients are
         # thread-safe, so cases can share it. Results keep manifest order.
         with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
             futures = [pool.submit(run_case, m) for m in manifests]
-            rows: list[dict[str, Any] | None] = []
             for future in futures:
                 try:
                     rows.append(future.result())
@@ -144,14 +156,24 @@ def run_benchmark(
                     rows.append(None)
     finally:
         validator.close()
+        # One entry per session, so a run resumed after a stop reports the
+        # time it was active rather than only its last session.
+        segment = {
+            "started_at": started_at,
+            "finished_at": _utc_now(),
+            "active_ms": int((time.perf_counter() - start) * 1000),
+            "stopped": None if rejection is None else _redact(str(rejection))[:300],
+        }
+        segments.append(segment)
+        append_log({"segment": segment})
     if rejection is not None:
         raise rejection
 
     results = [row for row in rows if row is not None]
-    total_duration_ms = int((time.perf_counter() - start) * 1000)
     errored = [r for r in results if "error" in r]
     scored = [r for r in results if "error" not in r]
-    summary = _aggregate(scored, total_duration_ms)
+    summary = _aggregate(scored, segment["active_ms"])
+    summary["active_duration_ms"] = sum(s["active_ms"] for s in segments)
     summary["errored_cases"] = len(errored)
 
     payload = {
@@ -160,25 +182,44 @@ def run_benchmark(
         "metadata": {
             **repairer._metadata(),
             **identity,
-            # What the cases were and what judged them: runs are comparable
-            # only on the same manifest and the same validator.
             "corpus": str(corpus_dir),
-            "validator_server": server,
+            "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
             "strategies": config.strategies,
             "llm_options": config.llm.options,
             "sample": sample,
             "sample_seed": sample_seed if sample is not None else None,
             "workers": workers,
-            "started_at": started_at,
-            "finished_at": _utc_now(),
-            "resumed": bool(done),
+            "started_at": segments[0]["started_at"],
+            "finished_at": segment["finished_at"],
+            "segments": segments,
+            "resumed": len(segments) > 1,
             "case_log": log_path.name,
-            "environment": _environment(),
+            "environment": environment,
             "extra": dict(extra_metadata or {}),
         },
     }
-    output_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    output_path.write_text(_redact(json.dumps(payload, indent=2)), encoding="utf-8")
     return payload
+
+
+def cases_sha256(manifests: list[dict[str, Any]]) -> str:
+    """Hash of every case's id and the content of its two resources.
+
+    Hashing the manifest file itself would depend on the platform that wrote
+    it (path separators, line endings) and miss an edited resource.
+    """
+    lines = []
+    for manifest in manifests:
+        mutated = json.loads(Path(manifest["mutated_path"]).read_text(encoding="utf-8"))
+        valid = json.loads(Path(manifest["valid_path"]).read_text(encoding="utf-8"))
+        lines.append(f"{case_id(manifest)} {_json_sha256(mutated)} {_json_sha256(valid)}")
+    return hashlib.sha256("\n".join(sorted(lines)).encode("utf-8")).hexdigest()
+
+
+def _redact(text: str) -> str:
+    """Remove the LLM API key from text that is about to be saved."""
+    key = os.environ.get("LLM_API_KEY", "")
+    return text.replace(key, "[redacted]") if len(key) >= 8 else text
 
 
 def case_log_path(output_path: Path) -> Path:
@@ -186,31 +227,41 @@ def case_log_path(output_path: Path) -> Path:
     return output_path.with_name(f"{output_path.stem}.cases.jsonl")
 
 
-def _open_case_log(path: Path, identity: dict[str, Any], resume: bool) -> dict[str, dict[str, Any]]:
-    """Start a case log, or read one back to resume; return the finished cases.
+def _open_case_log(
+    path: Path, identity: dict[str, Any], resume: bool
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Start a case log, or read one back to resume.
 
-    A log belongs to one run identity (label, manifest, cases, config).
-    Resuming with a different one would mix two runs, so it is refused, as
-    is starting a new run over an existing log.
+    Returns the finished cases and the sessions recorded so far. A log
+    belongs to one run identity (label, cases, tool commit, config,
+    validator, workers). Resuming with a different one would mix two runs,
+    so it is refused, as is starting a new run over an existing log.
     """
     if not resume or not path.exists():
         if path.exists() and path.stat().st_size:
             raise FileExistsError(f"{path} already holds cases; pass --resume or use another --out")
         path.write_text(json.dumps({"run": identity}) + "\n", encoding="utf-8", newline="\n")
-        return {}
+        return {}, []
     lines = path.read_text(encoding="utf-8").splitlines()
-    if not lines or json.loads(lines[0]).get("run") != identity:
-        raise ValueError(
-            f"{path} belongs to a different run; resume needs the same label, manifest and config"
+    recorded = json.loads(lines[0]).get("run") if lines else None
+    if recorded != identity:
+        changed = sorted(
+            key
+            for key in (recorded or {}).keys() | identity.keys()
+            if (recorded or {}).get(key) != identity.get(key)
         )
+        raise ValueError(f"{path} belongs to a different run; these differ: {', '.join(changed)}")
     done: dict[str, dict[str, Any]] = {}
+    segments: list[dict[str, Any]] = []
     for line in lines[1:]:
         record = json.loads(line)
-        if "error" in record["result"]:
+        if "segment" in record:
+            segments.append(record["segment"])
+        elif "error" in record["result"]:
             done.pop(record["case_id"], None)
         else:
             done[record["case_id"]] = record
-    return done
+    return done, segments
 
 
 def _score_case(
@@ -224,11 +275,8 @@ def _score_case(
     mutated = json.loads(Path(manifest["mutated_path"]).read_text(encoding="utf-8"))
     valid = json.loads(Path(manifest["valid_path"]).read_text(encoding="utf-8"))
 
-    # Did the validator flag the corruption at all? A mutation the
-    # validator accepts never reaches a strategy, so scoring it as a
-    # repair would credit the tool for doing nothing. Recorded per
-    # case rather than assumed per class, because whether a given
-    # corruption is detected depends on the validator and profile.
+    # A mutation HAPI accepts on input never reaches a repair strategy, so it
+    # is recorded per case and scored apart from the repairs.
     initial_errors = validator.validate(mutated, config.target_profile)
     detected = bool(initial_errors)
 
@@ -427,6 +475,9 @@ def llm_usage(calls: list[dict[str, Any]]) -> dict[str, Any]:
         "llm_calls": len(answered),
         "llm_failed_attempts": len(calls) - len(answered),
         "llm_truncated": sum(1 for c in answered if c.get("finish_reason") in _TRUNCATED),
+        # Answered calls whose response carried no token counts: their cost
+        # is unknown, not zero.
+        "llm_usage_unknown": sum(1 for c in answered if c.get("usage_reported") is False),
         "input_tokens": sum(int(c.get("input_tokens", 0)) for c in answered),
         "output_tokens": sum(int(c.get("output_tokens", 0)) for c in answered),
         "cached_tokens": sum(int(c.get("cached_tokens", 0)) for c in answered),
@@ -559,9 +610,6 @@ def _aggregate(results: list[dict[str, Any]], total_duration_ms: int) -> dict[st
     passed = sum(1 for r in results if r["passed_validator"])
     matched = sum(1 for r in results if r["matches_ground_truth"])
 
-    # Cases the validator never flagged are counted separately. They inflate
-    # `validator_pass_rate` (the resource was already accepted, so nothing
-    # had to be repaired) without telling us anything about repair quality.
     detected = [r for r in results if r.get("validator_detected", True)]
     durations = sorted(r["duration_ms"] for r in results)
     by_mutation = _by_mutation(results)
@@ -597,6 +645,7 @@ def _aggregate(results: list[dict[str, Any]], total_duration_ms: int) -> dict[st
         "llm_calls": sum(r.get("llm_calls", 0) for r in results),
         "llm_failed_attempts": sum(r.get("llm_failed_attempts", 0) for r in results),
         "llm_truncated": sum(r.get("llm_truncated", 0) for r in results),
+        "llm_usage_unknown": sum(r.get("llm_usage_unknown", 0) for r in results),
         "input_tokens": sum(r.get("input_tokens", 0) for r in results),
         "output_tokens": sum(r.get("output_tokens", 0) for r in results),
         "cached_tokens": sum(r.get("cached_tokens", 0) for r in results),
@@ -780,10 +829,15 @@ def main() -> None:
     except (FileExistsError, ValueError) as exc:
         raise SystemExit(str(exc)) from None
     print(json.dumps(payload["summary"], indent=2))
+    errored = payload["summary"].get("errored_cases", 0)
 
     if args.leaderboard is not None:
         label = args.label or payload["metadata"].get("llm_model") or "run"
         append_to_leaderboard(payload, args.leaderboard, label)
+    if errored:
+        # The run file is written, but the run is not finished: exiting with
+        # failure keeps a launcher from treating it as done.
+        raise SystemExit(f"{errored} cases errored; rerun with --resume to retry them")
 
 
 if __name__ == "__main__":
