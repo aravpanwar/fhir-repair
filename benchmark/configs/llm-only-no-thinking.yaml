@@ -10,9 +10,8 @@ llm:
   provider: ${LLM_PROVIDER}
   model: ${LLM_MODEL}
   api_key: ${LLM_API_KEY}
-  # DeepSeek thinks by default and thinking counts against the output cap.
-  # At the adapter's 1024 the pilot saw answers cut off mid-thought, which
-  # would score the config rather than the model.
+  # Thinking counts against the output cap; the 1,024-token pilot limit
+  # truncated some responses.
   options:
     max_tokens: 8000
     reasoning_effort: none        # DeepSeek: thinking off

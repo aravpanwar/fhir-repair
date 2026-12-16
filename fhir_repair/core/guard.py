@@ -1,18 +1,12 @@
-"""Hallucination guard.
+"""Hallucination guard: the permissions a strategy needs before it runs.
 
-LLM-introduced changes fall into three categories with very different risks:
-reformatting wire-format values the user already provided, binding to a
-closed ValueSet the spec dictates, and inventing or overwriting clinical
-data. A single boolean conflates them.
-
-The guard splits each behaviour into an independent permission, defaulting
-conservatively. Strategies declare which permission they require, and the
-dispatcher refuses to invoke a strategy without the matching permission,
-recording the refusal in the audit log.
-
-This makes the configurable surface explicit. "What level of LLM autonomy
-is this run operating at?" becomes five independent dials, not one
-ambiguous boolean.
+Each strategy declares one permission. The repairer refuses to call a
+strategy whose permission is denied and records the refusal in the audit
+log. The guard checks permissions before a strategy runs; it does not check
+the value a strategy writes. For example, `llm.suggest_terminology_match`
+requires `allow_bind_required_valueset`, and the tool sends the edited
+resource back to HAPI without checking the proposed code against the bound
+ValueSet itself.
 """
 
 from __future__ import annotations
@@ -33,10 +27,9 @@ PERMISSIONS: tuple[str, ...] = (
 
 @dataclass
 class HallucinationGuard:
-    """Five independent permissions for LLM-introduced changes.
+    """Five permissions for the kinds of change a strategy can make.
 
-    Defaults are conservative: anything that touches clinical content
-    requires explicit opt-in.
+    Changes to clinical content are off by default.
     """
 
     # Rewrite an existing value to a valid wire format. Lowest risk: the
@@ -56,9 +49,7 @@ class HallucinationGuard:
     # there is no source signal in the input, so any value is interpretation.
     allow_add_missing_required_field: bool = False
 
-    # Replace a clinical value the user provided with a different one.
-    # High risk: silently overwriting clinical data is the most dangerous
-    # repair we could perform, and is off by default.
+    # Replace or remove a clinical value the user provided.
     allow_change_existing_clinical_value: bool = False
 
     def is_allowed(self, permission: str) -> bool:

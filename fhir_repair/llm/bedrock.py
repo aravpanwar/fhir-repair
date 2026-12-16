@@ -60,11 +60,8 @@ class BedrockProvider:
                 "environment, or pass region="
             )
 
-        # No api_key argument: boto3 resolves credentials from the standard
-        # AWS chain. A deployer running on an instance role supplies nothing
-        # at all, which is the point of using Bedrock.
-        # One attempt per call: the LLM strategies retry transient failures
-        # themselves, and botocore's own retries would multiply them.
+        # boto3 resolves credentials. The strategy handles retries, so limit
+        # botocore to one attempt.
         self._client = boto3.client(
             "bedrock-runtime",
             region_name=resolved_region,

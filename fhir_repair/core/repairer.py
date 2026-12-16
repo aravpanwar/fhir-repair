@@ -66,11 +66,9 @@ class Repairer:
         self._guard = guard or self._config.hallucination_guard.to_guard()
         self._resolver = StrategyResolver(self._config.strategies)
 
-        # If the dispatch table references LLM strategies, ensure they are
-        # registered. The user can either pass a pre-built provider or let
-        # us build one from config; either way we fail loudly at construction
-        # time if the references can't be satisfied, rather than discovering
-        # the mismatch mid-repair.
+        # Resolve configured strategies before the first repair opens an
+        # audit file. LLM strategies use the provider passed in, or one built
+        # from the config.
         if any(_is_llm(sid) for _, sid in self._dispatch_entries()):
             self._register_llm_strategies(llm_provider)
 
@@ -197,12 +195,9 @@ class Repairer:
         all_actions: list[RepairAction] = []
 
         for batch in plan.batches:
-            # One corruption often raises two errors at different depths (a
-            # comma decimal is both "not a valid decimal" and "must be a
-            # number"), so fixing the deeper one clears the shallower one
-            # queued in a later batch. Dispatching it anyway runs its chain on
-            # a value that is already right: every deterministic strategy
-            # refuses and an LLM strategy is called to "fix" it.
+            # A deeper fix can clear a queued parent error (a comma decimal is
+            # both "not a valid decimal" and "must be a number"). Skip it to
+            # avoid an unnecessary LLM call.
             current = set(errors)
             batch = [(chain, error) for chain, error in batch if error in current]
             if not batch:
@@ -213,15 +208,12 @@ class Repairer:
             touched: set[str] = set()
             dispatched: set[tuple[str, str]] = set()
             for chain, error in batch:
-                # The validator can report one bad value twice at the same
-                # field (an unknown code fails both the binding and the code
-                # system). The chain makes one decision per field per round:
-                # a second error there either describes a value a fix has
-                # already replaced, or asks the same strategies about the
-                # same value again, and an LLM strategy would be paid twice.
-                # Validation after the batch reports it again if it remains.
-                # Errors on the whole resource are exempt: several of them
-                # there are separate problems (two invariants, say).
+                # Deduplicate by issue code and field path: HAPI can report one
+                # bad code twice at one field, and a second LLM call there
+                # would be paid for again. Resource-level errors can represent
+                # separate invariants, so they are not deduplicated. Also skip
+                # an error inside a path this batch already changed. Validation
+                # after the batch reports either again if it remains.
                 key = (error.code, error.location)
                 if (_is_field(error.location) and key in dispatched) or any(
                     _within(error.location, path) for path in touched

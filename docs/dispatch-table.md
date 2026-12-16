@@ -7,11 +7,9 @@ project.
 
 ## Why YAML, not code
 
-Strategy choices vary by deployer. A US Core deployment treats certain
-errors very differently from an IPS deployment, and a hospital with strong
-data quality will refuse cases that a research lab would happily LLM-fix.
-Putting strategy choices in a config file means users change behavior
-without forking the codebase.
+Use the `strategies` section to choose which repairs to attempt for each
+validator issue code. A deployment can change these choices without
+changing the code.
 
 ## Format
 

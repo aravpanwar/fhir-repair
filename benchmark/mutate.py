@@ -316,19 +316,13 @@ def mutate_identifier_system(
     return None
 
 
-# Interpretive mutation classes.
+# Four more mutation classes. HAPI 7.4.0 flagged all four, and the
+# deterministic rules tested here left them unresolved: no rule maps
+# "Male (self-reported)" to `male`, for example.
 #
-# The four below share a property that separates them from the deterministic
-# set: the corrupted value is readable but the correct replacement is not
-# mechanically derivable from it. A human knows "Male (self-reported)" means
-# `male`, but no rule in the codebase produces that mapping. Each was checked
-# against HAPI 7.4.0 to confirm it actually raises a validation error, and
-# against every deterministic strategy to confirm they all refuse.
-#
-# Candidates that were tried and dropped because HAPI accepts them: swapping
-# a LOINC code onto a SNOMED system, and a `display` that disagrees with its
-# code. Both need a terminology server to detect, and the benchmark's whole
-# point is undermined by a class that dispatches nothing.
+# Dropped because HAPI 7.4.0 accepts them, so they would never reach a
+# strategy: a LOINC code on a SNOMED system, and a `display` that disagrees
+# with its code. Both need a terminology server to detect.
 
 # A unit display string in place of the UCUM code. UCUM is case-sensitive and
 # symbolic (`mg/dL`), so a spelled-out unit is unresolvable.

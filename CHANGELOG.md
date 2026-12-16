@@ -23,6 +23,8 @@
   the run with the finished cases kept. Runs also record the git commit,
   start and finish times, package and prompt versions, the price table, the
   resolved config without its key, and `--meta KEY=VALUE` values.
+- Benchmark runs record each session of a resumed run (`segments`) and
+  the total active time; the report shows it.
 - Per-case `accepted_not_restored` (the validator accepts the output but it
   is not the original), `rollbacks` and `output_sha256`; summaries split
   deleted-value counts by whether the validator flagged the case.
@@ -81,6 +83,17 @@
   the first run's case count. It now refuses runs with different case
   counts or manifests under one label, and normalises each run by its own.
   Pilot runs (`--sample`) get ` pilot-N` added to their label.
+- A benchmark run with errored cases exited 0, so a launcher took it for a
+  finished run. It now exits 1 after writing its results; `--resume`
+  retries the errored cases.
+- Resuming a benchmark run checked only its label, manifest and config, so
+  cases run under another tool commit, validator or worker count could be
+  merged into it. The run identity now covers those too, and names the
+  cases by the content of their resources rather than the manifest file's
+  bytes, which differed between platforms.
+- An answered LLM call without token counts was priced at $0. Such calls
+  are now counted (`llm_usage_unknown`) and leave the run's cost unpriced.
+- The LLM API key is redacted from everything a benchmark run saves.
 - A benchmark run wrote its results only when every case had finished, so
   a failure late in a paid run lost every case before it.
 - `benchmark.report` divided cost per correct repair run by run and
@@ -137,6 +150,11 @@
 
 ### Changed
 
+- The README, citation abstract, architecture and deployment guides now
+  describe what the code does: the guard checks a strategy's permission
+  before it runs, not the value it writes; a provider may use a default
+  endpoint; and a rerun can give different numbers. RESULTS.md reports
+  measured counts in place of verdicts.
 - A simple fix costs half as many validator calls: the loop reuses the
   error list it already has instead of validating the same state again.
 - The provider SDKs no longer retry on their own underneath the

@@ -49,7 +49,7 @@ def test_build_llm_provider_unknown_raises():
 
 @pytest.mark.parametrize("provider", ["azure", "vertex"])
 def test_build_llm_provider_unimplemented_raises(provider):
-    """Recognised but unshipped providers fail loudly, not silently."""
+    """Azure and Vertex raise NotImplementedError."""
     config = LLMConfig(provider=provider, model="x", api_key="dummy")
     with pytest.raises(NotImplementedError, match="not yet implemented"):
         build_llm_provider(config)

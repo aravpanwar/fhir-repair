@@ -42,10 +42,8 @@ logger = logging.getLogger(__name__)
 NAME = "llm.resolve_invariant"
 VERSION = "2.0.0"
 
-# Removing an element the submitter provided is a change to existing
-# content, so it needs the clinical-value permission rather than the
-# reformat one. It is off by default in the guard, which is the intended
-# posture: dropping data should be an explicit opt-in.
+# Removing an element requires permission to change existing clinical data,
+# which the guard denies by default.
 PERMISSION = "allow_change_existing_clinical_value"
 
 RISK = "high"
@@ -131,13 +129,10 @@ class InvariantStrategy:
         resource: dict[str, Any],
         error: ValidationError,
     ) -> RepairAction:
-        # Only act on an actual invariant failure. This strategy is usually
-        # last in a chain, so without this check it becomes a catch-all that
-        # deletes clinical content to silence any error the earlier
-        # strategies refused: an unparseable unit, a bad comparator, a
-        # malformed code. Removing an Observation's value does make the
-        # validator happy, and it is exactly the behaviour the hallucination
-        # guard exists to prevent.
+        # Only act on an invariant failure. Late in a chain, this strategy
+        # would otherwise be offered errors the earlier strategies refused,
+        # such as a bad comparator, and removing the Observation's value
+        # would clear that error by deleting the measurement.
         if not _is_invariant_failure(error):
             return self._refuse(
                 error,

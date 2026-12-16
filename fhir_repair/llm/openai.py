@@ -52,11 +52,7 @@ class OpenAIProvider:
                 "OPENAI_API_KEY in the environment, or pass api_key="
             )
 
-        # `base_url` lets advanced deployers point at a private proxy or an
-        # Azure/OpenAI-compatible gateway.
-        # max_retries=0: the LLM strategies retry transient failures
-        # themselves, and leaving the SDK's own retries on would multiply
-        # the attempts.
+        # Disable SDK retries to avoid multiplying the strategy's retry count.
         self._client = openai.OpenAI(
             api_key=resolved_key,
             base_url=endpoint,

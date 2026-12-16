@@ -51,7 +51,11 @@ def _check_repeats(label: str, payloads: list[dict[str, Any]]) -> None:
     totals = {p["summary"]["total"] for p in payloads}
     if len(totals) > 1:
         raise ValueError(f"runs labelled {label!r} have different case counts: {sorted(totals)}")
-    manifests = {p.get("metadata", {}).get("manifest_sha256") for p in payloads}
+    # Content hash where recorded; older runs only have the manifest's.
+    manifests = {
+        p.get("metadata", {}).get("cases_sha256") or p.get("metadata", {}).get("manifest_sha256")
+        for p in payloads
+    }
     if len(manifests) > 1:
         raise ValueError(f"runs labelled {label!r} ran different manifests")
     case_sets = {
@@ -73,6 +77,8 @@ def run_cost(payload: dict[str, Any], prices: dict[str, Any]) -> float | None:
         return None  # recorded before token counts were kept
     if not summary["llm_calls"]:
         return 0.0
+    if summary.get("llm_usage_unknown"):
+        return None  # some answers came without token counts
     price = prices.get(model or "")
     if price is None:
         return None
@@ -145,6 +151,11 @@ def headline_rows(
                     summaries, "deleted_value_cases_detected"
                 ),
                 "mean_ms": _mean([s["mean_duration_ms"] for s in summaries]),
+                "active_s": _mean(
+                    [s.get("active_duration_ms", s["total_duration_ms"]) / 1000 for s in summaries]
+                )
+                if all("total_duration_ms" in s for s in summaries)
+                else None,
                 "p50_ms": _measured(summaries, "p50_duration_ms"),
                 "p95_ms": _measured(summaries, "p95_duration_ms"),
             }
@@ -218,8 +229,9 @@ def render(
         "",
         "| Arm | LLM calls/case | Failed attempts | Cut off | USD per 1k cases "
         "| USD per correct | Defects fixed / missed / introduced | Cases with collateral "
-        "| Accepted, not restored | Rollbacks | Deleted values written | p50 ms | p95 ms |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Accepted, not restored | Rollbacks | Deleted values written | p50 ms | p95 ms "
+        "| Active s |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in rows:
         defects = "n/a"
@@ -243,7 +255,8 @@ def render(
             f"| {defects} | {_fmt(row['collateral_cases'], 'g')} "
             f"| {_fmt(row['accepted_not_restored'], 'g')} | {_fmt(row['rollbacks'], 'g')} "
             f"| {deleted} "
-            f"| {_fmt(row['p50_ms'], '.0f')} | {_fmt(row['p95_ms'], '.0f')} |"
+            f"| {_fmt(row['p50_ms'], '.0f')} | {_fmt(row['p95_ms'], '.0f')} "
+            f"| {_fmt(row['active_s'], '.0f')} |"
         )
     if by_class:
         labels, table = class_rows(runs)

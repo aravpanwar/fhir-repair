@@ -73,9 +73,7 @@ def test_aggregate_counts_undetected_cases():
     summary = run._aggregate(results, 0)
 
     assert summary["undetected_by_validator"] == 2
-    # Blended rate still counts everything, so it looks strong.
     assert summary["validator_pass_rate"] == 1.0
-    # Restricted to cases that actually posed a problem, it is honest.
     assert summary["detected_total"] == 1
     assert summary["detected_ground_truth_match_rate"] == 1.0
 
@@ -176,6 +174,7 @@ def test_llm_usage_counts_answered_failed_and_cut_off_calls():
         "llm_calls": 2,
         "llm_failed_attempts": 1,
         "llm_truncated": 1,
+        "llm_usage_unknown": 0,
         "input_tokens": 200,
         "output_tokens": 40,
         "cached_tokens": 10,
@@ -434,6 +433,10 @@ def _logged(tmp_path) -> list[dict]:
     return [json.loads(line) for line in lines]
 
 
+def _cases(tmp_path) -> list[dict]:
+    return [line for line in _logged(tmp_path) if "case_id" in line]
+
+
 def test_each_case_is_logged_and_a_resumed_run_skips_finished_cases(tmp_path, monkeypatch):
     """The run file was written only at the end, so a late failure lost every paid case."""
     monkeypatch.setattr(run, "HapiRestValidator", _Validator)
@@ -443,16 +446,20 @@ def test_each_case_is_logged_and_a_resumed_run_skips_finished_cases(tmp_path, mo
     log = _logged(tmp_path)
 
     assert log[0]["run"]["label"] is None
-    assert [r["case_id"] for r in log[1:]] == [f"date_format/Patient-{i:03d}" for i in range(6)]
+    assert [r["case_id"] for r in _cases(tmp_path)] == [
+        f"date_format/Patient-{i:03d}" for i in range(6)
+    ]
     assert log[1]["output"] == {"resourceType": "Patient", "id": "37-0"}
+    assert "segment" in log[-1]
     with pytest.raises(FileExistsError):
         _run(tmp_path, manifest_path)
 
     resumed = _run(tmp_path, manifest_path, resume=True)
 
     assert resumed["results"] == first["results"]
-    assert len(_logged(tmp_path)) == 7
+    assert len(_cases(tmp_path)) == 6
     assert resumed["metadata"]["resumed"] is True
+    assert len(resumed["metadata"]["segments"]) == 2
 
 
 def test_a_failing_case_is_logged_and_the_run_goes_on(tmp_path, monkeypatch):
@@ -497,9 +504,10 @@ def test_a_provider_rejection_stops_the_run_and_keeps_finished_cases(tmp_path, m
     with pytest.raises(ProviderRejected):
         _run(tmp_path, manifest_path)
 
-    assert [r["case_id"] for r in _logged(tmp_path)[1:]] == [
+    assert [r["case_id"] for r in _cases(tmp_path)] == [
         f"date_format/Patient-{i:03d}" for i in range(3)
     ]
+    assert "402" in _logged(tmp_path)[-1]["segment"]["stopped"]
 
 
 def test_resuming_a_different_run_is_refused(tmp_path, monkeypatch):
@@ -509,3 +517,67 @@ def test_resuming_a_different_run_is_refused(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="different run"):
         _run(tmp_path, manifest_path, label="llm-only-deepseek-flash", resume=True)
+
+
+def test_resuming_under_different_workers_is_refused(tmp_path, monkeypatch):
+    """A resume could mix cases run under different settings into one run."""
+    monkeypatch.setattr(run, "HapiRestValidator", _Validator)
+    manifest_path = _corpus(tmp_path)
+    _run(tmp_path, manifest_path, workers=8)
+
+    with pytest.raises(ValueError, match="workers"):
+        _run(tmp_path, manifest_path, workers=1, resume=True)
+
+
+def test_cases_are_identified_by_content_not_by_manifest_bytes(tmp_path):
+    """The manifest's hash changed with the platform that wrote its paths."""
+    manifest_path = _corpus(tmp_path)
+    manifests = json.loads(manifest_path.read_text(encoding="utf-8"))
+    reordered = list(reversed(manifests))
+
+    before = run.cases_sha256(manifests)
+    assert run.cases_sha256(reordered) == before
+    (tmp_path / "Patient-002.json").write_text(
+        json.dumps({"resourceType": "Patient", "id": "37-2", "gender": "male"}), "utf-8"
+    )
+    assert run.cases_sha256(manifests) != before
+
+
+def test_the_api_key_is_redacted_from_saved_errors(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "sk-test-37-4407-gustav")
+    monkeypatch.setattr(_Validator, "broken", {"37-1"})
+
+    def leaky_validate(self, resource, profile=None):
+        if resource.get("id") == "37-1":
+            raise RuntimeError("request failed with header Bearer sk-test-37-4407-gustav")
+        return []
+
+    monkeypatch.setattr(_Validator, "validate", leaky_validate)
+    monkeypatch.setattr(run, "HapiRestValidator", _Validator)
+
+    _run(tmp_path, _corpus(tmp_path))
+
+    for name in ("out.json", "out.cases.jsonl"):
+        assert "sk-test-37-4407-gustav" not in (tmp_path / name).read_text(encoding="utf-8")
+
+
+def test_a_run_with_errored_cases_exits_with_failure(tmp_path, monkeypatch):
+    """A launcher treated an exit code of 0 as a finished run and skipped it."""
+    monkeypatch.setattr(_Validator, "broken", {"37-0"})
+    monkeypatch.setattr(run, "HapiRestValidator", _Validator)
+    manifest_path = _corpus(tmp_path)
+    argv = [
+        "benchmark.run",
+        "--corpus",
+        str(tmp_path),
+        "--manifest",
+        str(manifest_path),
+        "--out",
+        str(tmp_path / "out.json"),
+    ]
+    monkeypatch.setattr("sys.argv", argv)
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(SystemExit, match="1 cases errored"):
+        run.main()
+    assert (tmp_path / "out.json").exists()

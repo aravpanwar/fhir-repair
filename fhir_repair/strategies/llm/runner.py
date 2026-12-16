@@ -137,11 +137,8 @@ class LLMStrategy:
             )
 
         if self._scalar_only and isinstance(before, dict | list):
-            # The validator sometimes reports a code problem against the
-            # containing element rather than the code itself (a Quantity
-            # rather than Quantity.code, say). A strategy that answers with
-            # a code would overwrite the whole structure with a bare string,
-            # which is worse than the error it was fixing.
+            # HAPI may report Quantity instead of Quantity.code. A scalar
+            # replacement would overwrite the entire Quantity.
             return self._refuse(
                 error,
                 before,
