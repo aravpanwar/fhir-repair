@@ -140,7 +140,6 @@ class RepairConfig(BaseModel):
         readable errors for configurations that type-check but are
         semantically broken (e.g., empty dispatch chains).
         """
-        # Dispatch table: every entry must be non-empty.
         for code, strategy_ids in self.strategies.items():
             ids = [strategy_ids] if isinstance(strategy_ids, str) else list(strategy_ids)
             if not ids:
@@ -152,7 +151,6 @@ class RepairConfig(BaseModel):
                 if not isinstance(sid, str) or not sid.strip():
                     raise ValueError(f"empty strategy id in dispatch table entry for {code!r}")
 
-        # Limits must be positive.
         if self.limits.max_attempts < 1:
             raise ValueError("limits.max_attempts must be >= 1")
         if self.limits.max_llm_calls_per_resource < 1:

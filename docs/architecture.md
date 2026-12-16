@@ -10,49 +10,34 @@ behind the major design decisions.
 Input resource
     |
     v
-1. Parse + version detect
+1. Validate with HAPI  ->  list of errors
+    |
+    +-- no errors --> return the resource unchanged, write no audit file
     |
     v
-2. Validate (HAPI adapter)  ->  list[ValidationError]
-    |
-    +-- valid? -- yes --> return as-is
-    |
-    no
+2. Plan: map each error's issue code to its strategy chain
+   (the dispatch table) and group the errors by path depth,
+   deepest first
     |
     v
-3. Dispatch each error via strategy table
-   Sort errors leaf-first (deepest FHIRPath first)
-    |
-    +--------------------+
-    v                    v
-deterministic       llm queue
-fixes (pure          (batched)
-fns, depth-batched)
-    |                    |
-    v                    v
-4. Re-validate
-   Detect regressions, roll back offending batches
-    |
-    +-- valid? -- yes --> return + audit
-    |
-    no, attempts < max, not stuck
+3. For each depth batch:
+   - skip errors an earlier batch already cleared, and a second
+     error at a field already decided this round
+   - for each error, try its chain's strategies in order until
+     one does not refuse (deterministic and LLM strategies run
+     the same way; the order is the configured order)
+   - if anything changed, validate again; if a changed path
+     picked up a new error, undo the batch and replay its
+     actions one at a time, refusing the ones that still break
+     something
     |
     v
-5. Send to LLM with:
-   - resource
-   - remaining errors only
-   - hallucination guard permissions
-   - PromptSegment[stable] hints
+4. Repeat from 2 with the errors that remain, until none remain,
+   an attempt changes nothing (stuck), or `max_attempts` is spent
     |
     v
-6. Re-validate, loop until valid OR budget exhausted OR stuck
-    |
-    v
-Output:
-   - fixed_resource
-   - audit log (JSONL)
-   - unresolved list
-   - duration_ms
+Output: fixed_resource, audit log (JSON Lines), unresolved errors,
+        duration_ms, and every LLM call made (llm_calls)
 ```
 
 ## Components
@@ -69,7 +54,7 @@ Output:
 | Deterministic strategies | `fhir_repair.strategies.deterministic.*` | Pure functions, one per fix pattern | Yes (community PRs) |
 | LLM strategies | `fhir_repair.strategies.llm.*` | Runner, prompt templates | Yes |
 | LLM provider | `fhir_repair.llm.*` | Provider adapters (Anthropic, OpenAI, etc.) | Yes (BYO via env) |
-| Surfaces | `fhir_repair.cli.main` | CLI entry point | Library + CLI in v0.1, FastAPI later |
+| Surfaces | `fhir_repair.cli.main`, `fhir_repair.service` | CLI entry point and optional FastAPI service | No |
 
 ## Multi-error interaction protocol
 
@@ -95,12 +80,20 @@ re-validate, then we proceed to the next depth. Pure-function strategies
 have no IO, so a batch is conceptually parallel even though we run it in
 declared order to make audit logs deterministic.
 
-### 3. Scope conflict serialization
+### 3. One decision per field per round
 
-Each `RepairAction` declares a path scope (the set of FHIRPaths it touches).
-Actions with overlapping scope in the same batch are serialized in declared
-order rather than parallelized. In practice, two strategies rarely target
-the same path, but this rule prevents subtle bugs where they do.
+Within a batch, the repairer skips an error when:
+
+- an earlier batch already cleared it (fixing a deeper error often clears
+  its parent);
+- an earlier error in the batch had the same issue code at the same field
+  (HAPI can report one bad code twice at one path);
+- an action in the batch already wrote the field or an element containing
+  it.
+
+Validation after the batch reports any of these again if the problem
+remains. Errors on the whole resource are not deduplicated, because several
+of them there are usually separate problems, such as two invariants.
 
 ### 4. Regression rollback
 
@@ -154,35 +147,35 @@ five independent permissions:
 | `allow_change_existing_clinical_value` | false | Replace a clinical value the user provided | High |
 
 Strategies declare which permission they need via a `PERMISSION` constant.
-The dispatcher checks the permission before invoking the strategy. If the
+The repairer checks the permission before invoking the strategy. If the
 permission is denied, the strategy is skipped and the error remains in the
 unresolved list, recorded as `risk: "refused"` with the permission name in
 `explanation`.
 
-This makes "what level of LLM autonomy is this run operating at" a
-configuration question with five orthogonal dials, rather than one ambiguous
-boolean.
+The generic `llm` and `llm.suggest_terminology_match` strategies also refuse
+to write where no value is, unless `allow_add_missing_required_field` is
+granted.
 
 ### Known limitation: the guard gates invocation, not output
 
-The guard authorizes which *class* of change a strategy may attempt before
-it runs. It does not yet verify that the LLM's returned value actually
-stayed within that class. `llm.suggest_terminology_match` holds
-`allow_bind_required_valueset`, but nothing checks that the code it returns
-is a member of the bound ValueSet, and the generic `llm` strategy can return
-any replacement value while holding only the bind permission. A wrong-but-
-well-formed value (a plausible code that is not the right one, or a value
-outside the bound set) is written and re-validated, but not rejected on
-membership grounds.
+The guard checks a strategy's permission before calling it. For example,
+`llm.suggest_terminology_match` requires `allow_bind_required_valueset`. The
+tool sends the edited resource back to HAPI. It does not independently check
+the proposed code against the bound ValueSet.
 
-Two things bound the blast radius today: the repair loop re-validates after
-every LLM fix and rolls back anything that introduces a validator error, and
-every LLM action is written to the audit log with its before/after values
-and full provenance, so no change is silent. What is missing is output-side
-enforcement of the permission scope. Closing it requires a terminology
-service to check ValueSet membership, which is not implemented; until then,
-treat LLM-strategy output as recorded-but-unverified and keep the guard
-permissions conservative for runs on data you cannot review.
+The generic `llm` strategy can return any replacement value while holding
+only the bind permission. When the error is reported on a parent element,
+such as a whole `Quantity`, its answer replaces that element and can add
+fields inside it. HAPI may accept a wrong value that is well formed, such
+as a plausible code that is not the right one.
+
+Rollback is a separate rule: a batch whose changed paths pick up new
+validator errors is undone and replayed one action at a time (see
+[Regression rollback](#4-regression-rollback)). It catches edits HAPI
+rejects, not wrong values HAPI accepts. Every action is written to the audit
+log with its before and after values, so review the edits from LLM
+strategies before using the output, and keep the permissions conservative
+for data you cannot review.
 
 ## Caching as a provider capability
 
@@ -228,7 +221,7 @@ evaluated here.
 
 ## Reproducibility
 
-Every run records the full version provenance in `RepairResult.metadata`:
+Every repair records the configured versions in `RepairResult.metadata`:
 
 - FHIR version
 - HAPI validator version
@@ -236,9 +229,8 @@ Every run records the full version provenance in `RepairResult.metadata`:
 - Prompt version
 - Dispatch table version
 
-Six months from now, someone can re-run a benchmark with the same versions
-and get the same numbers. Without this, the benchmark is not reproducible
-and published results cannot be checked.
+The metadata records the configured versions. Model responses can vary
+between runs. Use the saved case results to reproduce the published tables.
 
 ## Statelessness and no telemetry
 

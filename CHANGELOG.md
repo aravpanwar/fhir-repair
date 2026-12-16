@@ -150,6 +150,11 @@
 
 ### Changed
 
+- The README, citation abstract, architecture and deployment guides now
+  describe what the code does: the guard checks a strategy's permission
+  before it runs, not the value it writes; a provider may use a default
+  endpoint; and a rerun can give different numbers. RESULTS.md reports
+  measured counts in place of verdicts.
 - A simple fix costs half as many validator calls: the loop reuses the
   error list it already has instead of validating the same state again.
 - The provider SDKs no longer retry on their own underneath the

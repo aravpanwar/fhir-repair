@@ -151,5 +151,5 @@ allow more aggressive repair, edit `repair-config.yaml`:
 - Set `unknown-error: llm` to use the LLM as a catch-all.
 
 Each of these increases the chance of an automatic fix and the chance of
-an undesirable change. The audit log is the receipt that lets you check
-which actually happened.
+an undesirable change. Review the before and after values in the audit log
+when you enable a new strategy.

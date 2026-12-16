@@ -84,9 +84,10 @@ class RepairAction:
 class RepairResult:
     """Full result of a Repairer.repair() call.
 
-    `metadata` carries reproducibility provenance: model id, prompt version,
-    dispatch table version, FHIR version, validator version. Anyone re-running
-    a benchmark with the same metadata should see the same numbers.
+    `metadata` records the configured versions: model id, prompt version,
+    dispatch table version, FHIR version, validator version. Model responses
+    can vary between runs, so the same metadata does not guarantee the same
+    result.
     """
 
     fixed_resource: dict[str, Any]

@@ -14,8 +14,9 @@ configures it appropriately.
 
 `fhir-repair` keeps no state between requests. There is no database, no
 session storage, no user-account system. Every call is self-contained:
-input goes in, repaired resource and audit log come out, nothing persists
-inside the library.
+input goes in, and the repaired resource comes out. Audit files are the
+exception: they are written to disk and stay there (see
+[Audit log](#audit-log)).
 
 ### No telemetry
 
@@ -29,12 +30,14 @@ check against an upstream server. You can verify this by running the
 library in an air-gapped environment with the validator and LLM endpoints
 mocked locally.
 
-### BYO endpoints
+### LLM endpoints
 
-The LLM endpoint is configured by you, through environment variables. The library ships with no default endpoint
-that would route data outside your control. If you do not configure an
-LLM endpoint, no LLM is invoked; the library degrades to deterministic
-strategies only.
+The default dispatch table uses deterministic rules only. To keep LLM
+calls disabled, leave LLM strategies out of the table. If you enable one,
+verify the destination before sending data. A provider may supply a default
+endpoint (the `deepseek` provider does), and a prompt can include the full
+resource. Audit files persist on disk and may contain values from the
+input.
 
 ### Audit log
 

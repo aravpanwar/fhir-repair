@@ -1,7 +1,8 @@
-# The dispatch table behind the published 0.2.0 LLM runs (RESULTS.md):
-# deterministic strategies, then the terminology and invariant strategies.
-# Kept to rerun those runs and see how much they move with the model alone.
-# No options: those runs used the adapter's default 1024-token cap.
+# The dispatch table of the published 0.2.0 LLM runs (RESULTS.md), kept for
+# reference: deterministic strategies, then the terminology and invariant
+# strategies. Running it with the current code does not reproduce those
+# runs, since the repair loop has changed since 0.2.0. No options: those
+# runs used the adapter's default 1024-token cap.
 strategies:
   processing:
     - deterministic.normalize_date

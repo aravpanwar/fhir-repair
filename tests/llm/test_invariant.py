@@ -167,7 +167,7 @@ def test_absent_element_is_refused():
 
 @pytest.mark.parametrize("protected", ["resourceType", "id", "meta"])
 def test_structural_elements_are_refused(protected):
-    """A model naming resourceType must not be able to gut the resource."""
+    """Reject removal of resourceType, id or meta."""
     resource = _observation()
     resource["meta"] = {"versionId": "1"}
     strategy = _strategy(f'{{"remove": "{protected}"}}')
@@ -239,10 +239,10 @@ def test_candidates_exclude_structural_elements():
 
 
 def test_non_invariant_error_is_refused():
-    """The strategy sits last in a chain and must not become a catch-all.
+    """Refuse errors that are not invariant failures.
 
-    Deleting an Observation's value does silence a bad-comparator error, and
-    that is exactly the data destruction the guard exists to prevent.
+    Deleting an Observation's value would clear a bad-comparator error by
+    removing the measurement.
     """
     strategy = _strategy('{"remove": "valueQuantity"}')
     resource = _observation()

@@ -55,9 +55,9 @@ DEFAULT_QUOTAS: dict[str, int] = {
 # Resources of each type taken from one bundle, that is, from one patient.
 DEFAULT_PER_BUNDLE = 1
 
-# Seed for the pick within a bundle (fingerprint.md). Taking the first
-# entry instead would give every patient's earliest record of a type, which
-# tends to be the same kind of record for everyone.
+# Seed for the pick within a bundle. Taking the first entry instead would
+# give every patient's earliest record of a type, which tends to be the same
+# kind of record for everyone.
 DEFAULT_SEED = 27373
 
 # Elements stripped from every extracted resource. `meta` carries Synthea's

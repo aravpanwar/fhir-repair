@@ -35,10 +35,8 @@ Restricted to the 243 cases the validator actually flagged:
 | DeepSeek V4 Flash | 83.1% | 82.3% |
 | DeepSeek V4 Pro | 83.1% | 82.7% |
 
-The two columns converging on the detected subset is the honest signal: on
-cases that posed a real repair problem, a resource that passes the validator
-is almost always the original resource restored, not a different resource
-that happens to validate.
+HAPI flagged 243 cases. After repair, 202 passed validation in each run. Of
+those, 200 matched the original with Flash and 201 with Pro.
 
 ## Per mutation class
 
@@ -57,43 +55,36 @@ Validator pass / ground truth.
 
 ## What the LLM adds
 
-Two classes are interpretive and no deterministic strategy can touch them.
-Both go from nothing to essentially solved:
+The deterministic rules tested here restored none of the cases in two
+classes. With an LLM strategy added:
 
-- **`invalid_code_binding`** (40 cases). An out-of-ValueSet abbreviation
-  (`"F"` for `Observation.status`, `"M"` for `Patient.gender`) has no
-  mechanical fix, but it is unambiguous to a reader.
-  `llm.suggest_terminology_match` recovers the bound code.
-- **`invariant_violation`** (13 cases). obs-6 forbids `dataAbsentReason`
-  alongside a value. `llm.resolve_invariant` drops the redundant element and
-  keeps the measurement, at 100% on both metrics.
+| Class | Deterministic | Flash | Pro |
+|---|---:|---:|---:|
+| `invalid_code_binding`: an abbreviation outside the bound ValueSet (`"F"` for `Observation.status`, `"M"` for `Patient.gender`), repaired by `llm.suggest_terminology_match` | 0/40 | 38/40 | 40/40 |
+| `invariant_violation`: `dataAbsentReason` alongside a value, which obs-6 forbids, repaired by `llm.resolve_invariant` removing `dataAbsentReason` | 0/13 | 13/13 | 13/13 |
 
-## Flash or Pro
+## Flash and Pro
 
-Flash. Pro costs 3x per token, took 55% longer per case (10.2 s against
-6.6 s), and scored 0.3 points higher on ground truth, which is inside the
-run-to-run noise described below. There is no measured reason to pay for Pro
-on this workload.
+Across all 326 cases, exact restoration was 62.6% with Flash and 62.9% with
+Pro. Mean latency was 6.6 and 10.2 seconds per case, respectively. Pro's
+per-token price was about three times Flash's at the time of the runs.
 
 Both runs used DeepSeek's default thinking mode (`high` effort), which bills
 reasoning as output tokens. A full 326-case run cost a few cents.
 
 ## Non-determinism
 
-Repair is not reproducible case-for-case even at `temperature: 0.0`. Flash
+Repair is not reproducible case for case even at `temperature: 0.0`. Flash
 missed 2 of 40 `invalid_code_binding` cases; re-running one of them
 immediately afterwards matched ground truth. Every case in that class took
-the same number of actions, so this is variance in the model's output rather
-than a different code path.
-
-Read single-case differences between the two model runs as noise. The class
-level is where the comparison means something.
+the same number of actions, so the difference came from the model's answer,
+not a different code path. This is one re-run of one case; it does not
+measure how much a whole run varies.
 
 ## The 12-class runs
 
-Four more mutation classes were added later. Each one corrupts a value in a
-way a reader can interpret but no pure function can reverse, and each one
-raises a real HAPI error:
+Four more mutation classes were added later. HAPI 7.4.0 flagged all four,
+and the deterministic rules tested here left them unresolved:
 
 - `unit_mismatch`: a UCUM code replaced with its spelled-out unit name.
 - `date_precision`: a `date` given a time component.
@@ -120,16 +111,13 @@ files are `corpus-a-12class-*.json` in
 | `unit_mismatch` | 11 | 0.00 / 0.00 | 0.00 / 0.00 |
 
 The original eight classes score the same as in the 8-class runs, apart
-from `invalid_code_binding`, where Flash reached 1.00 / 1.00 this time.
-That is the run-to-run noise described above.
+from `invalid_code_binding`, where Flash restored 40 of 40 this time against
+38 of 40 before.
 
-The new classes split two ways:
-
-- Flash solves `date_precision` and `freetext_code` outright. There is
-  exactly one sensible reading of the corrupted value.
-- `unit_mismatch` and `bad_comparator` stay unsolved. A correct repair
-  needs an authority for valid units and comparators, which is a
-  terminology service rather than a better prompt.
+Among the new classes, Flash restored every `date_precision` and
+`freetext_code` case and none of the `unit_mismatch` or `bad_comparator`
+cases. Checking units and comparators against a terminology service is a
+possible follow-up experiment.
 
 ### The tier split depends on the mutation mix
 
@@ -152,9 +140,9 @@ something it claims to do.
 field needs `allow_add_missing_required_field`, off by default because
 nothing in the input recovers the value. The 59% validator pass is the subset
 where the deleted field was not required by base R4, so removing it left a
-valid resource. Ground truth is 0% because the original value is
-unrecoverable, not because a repair went wrong. An LLM does not change this
-and should not: the guard is the point.
+valid resource. Ground truth is 0% because the original value is not in the
+input. HAPI reports the remaining deletions against the whole resource, so
+the LLM strategies have no field to write to either.
 
 **`telecom_format` is not detected at all.** `ContactPoint.value` is a plain
 FHIR string with no regex constraint, so `tel:555-0100` is structurally valid
