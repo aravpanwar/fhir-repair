@@ -41,7 +41,9 @@ of repair quality.
 
 ## Content
 
-Fully synthetic and CC0, per Synthea's licensing. The data is synthetic by
+Fully synthetic; see [Licensing](../SYNTHEA-GENERATION.md#licensing) for
+the terms of Synthea's output and the clinical codes in it. The data is
+synthetic by
 construction, not by scrubbing: Synthea appends digits to every name
 (`Claudia969 Galvan169`), SSNs use the reserved `999-` block that is never
 issued, and phone numbers use the `555-` test prefix. No PHI.

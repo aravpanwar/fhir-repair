@@ -20,9 +20,15 @@ underlying corpus.
 
 ## Licensing
 
-Synthea is Apache 2.0. The generated data is released under CC0, with no
-attribution requirement and no PHI risk. We commit the generated JSON
-files directly to the repository.
+Synthea is Apache 2.0. It states no licence for the data it generates; its
+maintainers describe that data as free from cost, privacy and security
+restrictions, and it contains no PHI. The clinical codes in it come from
+terminologies with their own terms, listed in
+[Synthea's NOTICE](https://github.com/synthetichealth/synthea/blob/master/NOTICE): RxNorm is public domain, LOINC is free under
+LOINC's terms of use, and SNOMED CT is used under SNOMED International's
+affiliate licence, free in member countries including the US and for
+qualifying research. We commit the generated JSON files directly to the
+repository; check those terms before reusing the codes elsewhere.
 
 ## Prerequisites
 

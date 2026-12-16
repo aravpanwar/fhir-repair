@@ -49,6 +49,10 @@
 
 ### Fixed
 
+- The corpus documentation said Synthea's output is released under CC0.
+  Synthea states no licence for its generated data, and the clinical codes
+  in it come from SNOMED CT, LOINC and RxNorm, which have their own terms;
+  the documentation now says so.
 - An LLM provider rejecting a request with 401, 402, 403 or 404 (a bad
   key, an empty balance, no access, an unknown model) became a refusal, so
   a run that ran out of credit carried on and scored every later case as
